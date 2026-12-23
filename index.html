@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>狼人殺：極簡對決</title>
+    <title>狼人殺：V1.0</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="window.__PEER_CDN_FAILED__ = true;"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -362,10 +362,9 @@
                 <svg class="hero-art" viewBox="0 0 320 120" aria-hidden="true" fill="currentColor"><circle cx="160" cy="48" r="38" opacity=".92"/><path class="wolf-shape" d="M0 120V98l22-20 22 20V84l26-24 26 24v22l30-8 12-30 8 12 14-30 6 22 10-6-6 22 10 34 26-6V84l26-24 26 24v14l22-20 22 20v22z"/></svg>
                 <div class="relative z-10 space-y-6">
                     
-                    <h1 class="text-3xl sm:text-5xl font-bold tracking-tight">狼人殺：極簡對決</h1>
+                    <h1 class="text-3xl sm:text-5xl font-bold tracking-tight">狼人殺：V1.0</h1>
                     <p class="text-sm sm:text-base mono-text-secondary max-w-xl mx-auto leading-relaxed">
-                        純粹黑白美學、4～16 人自訂配置、PeerJS 點對點連線與防滑手機破綻的夜間守望機制。
-                        每位存活平民每晚皆需完成暗夜抉擇與 3×3 記憶校準，守望成功才能記住昨夜遇到的人與事，失敗只剩片段。
+                        臭給們不要被抓
                     </p>
                     <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                         <button id="btn-enter-game" type="button" class="mono-btn-primary w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-semibold tracking-wide">
@@ -492,29 +491,6 @@
             </div>
 
 
-            <!-- Public objective story records; separate from each player's private night diary -->
-            <section id="story-panel" class="hidden mono-card rounded-2xl p-5 space-y-3" aria-live="polite">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="text-sm font-semibold">村莊客觀事件紀錄</h3>
-                        <p class="text-xs mono-text-secondary">僅呈現本局已生成的公共資料；不包含身份判斷或推理結論。</p>
-                    </div>
-                    <span id="story-round-label" class="text-xs border mono-border rounded-lg px-3 py-1.5">等待第一輪</span>
-                </div>
-                <div>
-                    <h4 class="text-xs font-semibold mb-2">本輪事件</h4>
-                    <div id="story-current" class="space-y-2"></div>
-                </div>
-                <details>
-                    <summary class="cursor-pointer text-xs font-semibold py-2">歷史事件紀錄</summary>
-                    <div id="story-history" class="space-y-2 pt-2"></div>
-                </details>
-                <div id="story-final-wrap" class="hidden border-t mono-border pt-3">
-                    <h4 class="text-xs font-semibold mb-2">目前完整紀錄（持續更新）</h4>
-                    <div id="story-final" class="space-y-2"></div>
-                </div>
-            </section>
-
             <!-- Main Grid: Players + Personal Log -->
             <div id="board" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div class="lg:col-span-8">
@@ -543,6 +519,17 @@
                     <button id="btn-see-board" type="button" class="mono-btn-ghost px-5 py-2.5 rounded-xl text-sm">查看場面</button>
                 </div>
                 <div id="reveal-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+                <!-- Public objective story archive: revealed only after the game ends -->
+                <section id="story-panel" class="hidden mono-card rounded-2xl p-5 space-y-3" aria-live="polite">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-semibold">村莊客觀事件紀錄</h3>
+                            <p class="text-xs mono-text-secondary">本局實際生成的公共資料完整存檔；不包含身份判斷或推理結論。</p>
+                        </div>
+                        <span id="story-round-label" class="text-xs border mono-border rounded-lg px-3 py-1.5">本局完整紀錄</span>
+                    </div>
+                    <div id="story-final" class="space-y-2"></div>
+                </section>
             </div>
         </section>
     </main>
@@ -920,26 +907,30 @@
 
             function renderStoryPanel() {
                 const panel = document.getElementById('story-panel');
-                const current = document.getElementById('story-current');
-                const history = document.getElementById('story-history');
                 const final = document.getElementById('story-final');
-                if (!panel || !current || !history || !final) return;
-                const round = Math.max(0, state.day || 0);
-                const events = storyEventManager.getPreviousEvents();
-                panel.classList.toggle('hidden', !state.players.length);
-                document.getElementById('story-round-label').textContent = round
-                    ? `第 ${round} 輪｜基準 ${storyEventManager.targetRounds} 輪（遊戲結束前持續更新）` : '等待第一輪';
-                const currentEvents = events.filter(e => e.round === round);
-                current.innerHTML = currentEvents.length
-                    ? currentEvents.map(e => `<article class="story-event"><div class="flex flex-wrap justify-between gap-2"><b>${escapeHtml(e.location)}</b><span>${escapeHtml(e.time)} · ${escapeHtml(e.object)}</span></div><p class="mt-1">${escapeHtml(e.action)}</p><ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></article>`).join('')
-                    : `<p class="text-xs mono-text-secondary">${'本輪客觀紀錄尚未產生。'}</p>`;
-                history.innerHTML = events.map(e => `<article class="story-event"><div class="flex flex-wrap justify-between gap-2"><b>第 ${e.round} 輪 · ${escapeHtml(e.location)}</b><span>${escapeHtml(e.time)}</span></div><p class="mt-1">${escapeHtml(e.object)}：${escapeHtml(e.action)}</p><ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></article>`).join('') || '<p class="text-xs mono-text-secondary">尚無歷史事件。</p>';
-                final.innerHTML = storyEventManager.finalRecords.length
-                    ? storyEventManager.finalRecords.map(e => `<article class="story-event"><b>第 ${e.round} 輪｜${escapeHtml(e.location)}｜${escapeHtml(e.time)}</b><ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></article>`).join('')
-                    : '<p class="text-xs mono-text-secondary">第五輪將彙整本局已生成的事件，不新增未曾發生的紀錄。</p>';
-                document.getElementById('story-final-wrap').classList.toggle('hidden', !storyEventManager.finalRecords.length);
-                const finalHeading = document.querySelector('#story-final-wrap h4');
-                if (finalHeading) finalHeading.textContent = state.phase === 'gameover' ? '遊戲結束｜完整村莊紀錄' : '目前完整紀錄（持續更新）';
+                if (!panel || !final) return;
+
+                // Public story records are deliberately withheld during the live game.
+                // They become visible only after the original Werewolf win condition ends the match.
+                const isGameOver = state.phase === 'gameover';
+                panel.classList.toggle('hidden', !isGameOver);
+                if (!isGameOver) return;
+
+                const records = storyEventManager.finalRecords.length
+                    ? storyEventManager.finalRecords
+                    : storyEventManager.getPreviousEvents();
+                document.getElementById('story-round-label').textContent = `共 ${records.length} 筆紀錄 · 第 ${state.day || 0} 輪結束`;
+                final.innerHTML = records.length
+                    ? records.slice().sort((a, b) => a.round - b.round || String(a.time).localeCompare(String(b.time))).map(e => `
+                        <article class="story-event">
+                            <div class="flex flex-wrap justify-between gap-2">
+                                <b>第 ${e.round} 輪｜${escapeHtml(e.location)}</b>
+                                <span>${escapeHtml(e.time)} · ${escapeHtml(e.object)}</span>
+                            </div>
+                            <p class="mt-1">${escapeHtml(e.action)}</p>
+                            <ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+                        </article>`).join('')
+                    : '<p class="text-xs mono-text-secondary">本局沒有生成村莊客觀事件紀錄。</p>';
             }
 
             function publishStoryRound(roundNumber) {
@@ -1392,7 +1383,11 @@
                 grid.innerHTML = state.players.map((p, i) => {
                     const isMe = p.id === state.myId;
                     const roleInfo = p.role ? ROLES[p.role] : null;
-                    const showRole = isMe || state.phase === 'gameover';
+                    const viewer = state.players.find(player => player.id === state.myId);
+                    // 白天投票字卡：狼人只能看見自己的狼人隊友身份；其他陣營仍維持未知身份。
+                    const showWolfAlly = state.phase === 'day' && !!voteHandler &&
+                        viewer?.role === 'werewolf' && p.role === 'werewolf';
+                    const showRole = isMe || state.phase === 'gameover' || showWolfAlly;
                     return `
                         <div data-id="${p.id}" ${voteHandler && p.alive ? 'role="button" tabindex="0"' : ''} class="player-card ${voteHandler && p.alive ? 'cursor-pointer hover:-translate-y-0.5' : ''} mono-card rounded-xl p-3 flex flex-col items-center text-center gap-1.5 ${votePick === p.id ? '' : ''}${votePick === p.id ? 'selected' : ''} ${!p.alive ? 'dead' : ''} ${p.speaking ? 'speaking' : ''} ${p.alive ? fx('in' + p.id, 'fx-deal', i * 50) : fx('dead' + p.id, 'fx-fall', 1200)}">
                             <div class="w-full flex items-center justify-between text-[11px] mono-text-secondary">
@@ -2149,7 +2144,8 @@
                             name: sp.name,
                             alive: sp.alive,
                             isBot: sp.isBot,
-                            role: sp.id === p.id ? sp.role : null
+                            // 只向狼人玩家提供狼人隊友身份；其他玩家仍只收到自己的身份。
+                            role: (sp.id === p.id || (p.role === 'werewolf' && sp.role === 'werewolf')) ? sp.role : null
                         }));
                         sendToPlayer(p, { type: 'game_start', myId: p.id, players: sanitized, story: storyEventManager.snapshot() });
                     }
@@ -2168,22 +2164,26 @@
             }
 
             function syncPublicState(title, subtitle) {
-                const publicPlayers = state.players.map(p => ({
-                    id: p.id,
-                    number: p.number,
-                    name: p.name,
-                    alive: p.alive,
-                    isBot: p.isBot,
-                    role: state.phase === 'gameover' ? p.role : null
-                }));
-                broadcastState({
-                    type: 'state_sync',
-                    phase: state.phase,
-                    day: state.day,
-                    title,
-                    subtitle,
-                    players: publicPlayers,
-                    story: storyEventManager.snapshot()
+                // 每位連線玩家收到各自可見的身份資料，避免把狼人隊友資訊洩漏給好人。
+                state.players.filter(p => !p.isBot && !p.isHost && p.peerId).forEach(viewer => {
+                    const viewerPlayers = state.players.map(p => ({
+                        id: p.id,
+                        number: p.number,
+                        name: p.name,
+                        alive: p.alive,
+                        isBot: p.isBot,
+                        role: state.phase === 'gameover' || p.id === viewer.id ||
+                            (viewer.role === 'werewolf' && p.role === 'werewolf') ? p.role : null
+                    }));
+                    sendToPlayer(viewer, {
+                        type: 'state_sync',
+                        phase: state.phase,
+                        day: state.day,
+                        title,
+                        subtitle,
+                        players: viewerPlayers,
+                        story: storyEventManager.snapshot()
+                    });
                 });
             }
 
