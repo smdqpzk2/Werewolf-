@@ -1,0 +1,2301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>狼人殺：極簡對決</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="window.__PEER_CDN_FAILED__ = true;"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Design tokens & automatic Day/Night monochrome theming */
+        :root {
+            --bg-primary: #09090b;
+            --bg-secondary: #111114;
+            --bg-card: rgba(20, 20, 24, 0.86);
+            --bg-subtle: rgba(255, 255, 255, 0.05);
+            --text-primary: #f4f4f6;
+            --text-secondary: #a1a1aa;
+            --border-color: rgba(255, 255, 255, 0.22);
+            --border-strong: rgba(255, 255, 255, 0.52);
+            --accent-bg: #ffffff;
+            --accent-fg: #09090b;
+            --grid-line: rgba(255, 255, 255, 0.06);
+        }
+
+        body.theme-day {
+            --bg-primary: #f4f4f6;
+            --bg-secondary: #e8e8ec;
+            --bg-card: rgba(255, 255, 255, 0.9);
+            --bg-subtle: rgba(0, 0, 0, 0.04);
+            --text-primary: #09090b;
+            --text-secondary: #52525b;
+            --border-color: rgba(9, 9, 11, 0.16);
+            --border-strong: rgba(9, 9, 11, 0.45);
+            --accent-bg: #09090b;
+            --accent-fg: #ffffff;
+            --grid-line: rgba(9, 9, 11, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            transition: background-color 0.45s ease, color 0.45s ease;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .mono-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.3s ease;
+        }
+
+        .mono-border {
+            border-color: var(--border-color);
+        }
+
+        .mono-text-secondary {
+            color: var(--text-secondary);
+        }
+
+        .mono-btn-primary {
+            background: var(--accent-bg);
+            color: var(--accent-fg);
+            border: 1px solid var(--border-strong);
+            transition: opacity 0.2s ease, transform 0.15s ease;
+        }
+
+        .mono-btn-primary:hover:not(:disabled) {
+            opacity: 0.88;
+        }
+
+        .mono-btn-primary:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .mono-btn-ghost {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .mono-btn-ghost:hover:not(:disabled) {
+            background: var(--bg-subtle);
+            border-color: var(--border-strong);
+        }
+
+        .landing-grid {
+            background-image:
+                linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .player-card.selected {
+            border-color: var(--border-strong);
+            box-shadow: 0 0 0 1px var(--border-strong);
+            transform: translateY(-2px);
+        }
+
+        .player-card.dead {
+            opacity: 0.48;
+            filter: grayscale(1);
+        }
+
+        .player-card.speaking {
+            border-color: var(--border-strong);
+            box-shadow: 0 0 18px rgba(161, 161, 170, 0.28);
+        }
+
+        /* 3x3 Sequence Memory Patrol Grid */
+        .patrol-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            max-width: 240px;
+            margin: 0 auto;
+        }
+
+        .patrol-node {
+            aspect-ratio: 1 / 1;
+            border-radius: 9999px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-subtle);
+            transition: transform 0.15s ease, background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+
+        .patrol-node:active:not(:disabled) {
+            transform: scale(0.92);
+        }
+
+        .patrol-node.is-target {
+            background: var(--accent-bg);
+            border-color: var(--border-strong);
+            box-shadow: 0 0 0 4px rgba(161, 161, 170, 0.35);
+            animation: nodePulse 0.45s ease;
+        }
+
+        .patrol-node.is-ok {
+            border-color: var(--border-strong);
+            background: rgba(161, 161, 170, 0.35);
+        }
+
+        @keyframes nodePulse {
+            0% { transform: scale(0.92); }
+            50% { transform: scale(1.06); }
+            100% { transform: scale(1); }
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 9999px;
+        }
+
+        button, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        #players-grid { align-items: start; }
+        @media (max-width: 640px) {
+            main { padding: 12px 10px calc(24px + env(safe-area-inset-bottom)); }
+            header button { min-height: 36px; }
+            #action-content button { min-height: 44px; }
+            input { font-size: 16px !important; }
+            #players-grid { gap: 8px; }
+        }
+
+        .flip-card { display: block; width: 100%; aspect-ratio: 3 / 4; perspective: 1000px; }
+        .flip-inner { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(.3,1.4,.5,1); }
+        .flipped .flip-inner { transform: rotateY(180deg); }
+        .flip-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; border-radius: 24px; backface-visibility: hidden; -webkit-backface-visibility: hidden; backdrop-filter: none; -webkit-backdrop-filter: none; }
+        .flip-back { transform: rotateY(180deg); }
+        @media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } }
+
+        #phase-fx { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: none; opacity: 0; visibility: hidden; background: var(--bg-primary); }
+        #phase-fx.play { animation: phaseFx 1.3s ease both; }
+        #phase-fx span:first-child { font-size: 88px; animation: rise 1.2s ease both; }
+        .phase-fx-title { font-size: 22px; font-weight: 700; }
+        @keyframes phaseFx { 0% { opacity: 0; visibility: visible; } 18%, 70% { opacity: .96; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+        @keyframes rise { from { transform: translateY(40px) rotate(-20deg); opacity: 0; } }
+        @keyframes deal { from { transform: translateY(24px) scale(.85) rotate(-4deg); opacity: 0; } }
+        @keyframes pop { from { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.06); } }
+        @keyframes fall { 0% { opacity: 1; filter: none; } 30% { transform: translateX(-6px) rotate(-4deg); } 55% { transform: translateX(6px) rotate(4deg); } 100% { transform: none; } }
+        @keyframes slideUp { from { transform: translateY(100%); } }
+        @keyframes float { 50% { transform: translateY(-10px); } }
+        .fx-deal { animation: deal .45s ease backwards; }
+        .fx-pop { animation: pop .4s ease backwards; }
+        .player-card.fx-fall { animation: fall .9s ease; }
+        #confirm-bar:not(.hidden) { animation: slideUp .25s ease; }
+        #night-diary-card:not(.hidden), #gameover-card:not(.hidden), #action-content > * { animation: deal .4s ease backwards; }
+        #flip-card:not(.flipped) .flip-face:first-child > :first-child { animation: float 2.4s ease-in-out infinite; }
+        #flip-card:not(.flipped) .flip-face { box-shadow: 0 0 28px var(--border-color); }
+        .speech { background: var(--bg-subtle); }
+        .has-new { position: relative; }
+        .has-new::after { content: ''; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--text-primary); animation: pop .5s ease; }
+        #phase-fx::before { content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%; border: 1px solid var(--border-strong); animation: ring 1.3s ease-out both; }
+        #phase-fx:not(.play)::before { animation: none; opacity: 0; }
+        @keyframes ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+        .player-card.selected { animation: pick .3s ease; }
+        @keyframes pick { 50% { transform: translateY(-2px) scale(1.04); } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+
+        #gameover-card { position: fixed; inset: 0; z-index: 38; margin: 0; border-radius: 0; overflow-y: auto; background: var(--bg-primary); display: flex; flex-direction: column; justify-content: center; text-align: center; }
+        #gameover-card.hidden { display: none; }
+        #gameover-card > * { width: 100%; max-width: 640px; margin-inline: auto; justify-content: center; }
+        #winner-title { font-size: 2rem; }
+        @media (max-width: 640px) {
+            header > div.flex { padding: 6px 8px; flex-wrap: nowrap; gap: 4px; }
+            header > div.flex > div { gap: 4px; }
+            #action-content > div:has(> .quick-say) { flex-wrap: nowrap; overflow-x: auto; }
+            .quick-say { flex-shrink: 0; }
+            #action-hint { display: none; }
+            body.playing #btn-theme-toggle { display: none; }
+            header button, #role-badge-btn { padding: 4px 8px; white-space: nowrap; font-size: 11px; }
+            #btn-top-landing > div { display: none; }
+            body.playing { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+            body.playing main { flex: 1; min-height: 0; width: 100%; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+            #screen-game:not(.hidden) { height: 100%; display: flex; flex-direction: column; gap: 6px; }
+            #screen-game > * { margin: 0 !important; }
+            #screen-game > :first-child { flex-direction: row; align-items: center; justify-content: space-between; padding: 6px 8px; gap: 6px; }
+            #phase-title { font-size: 13px; } #phase-subtitle, #banner-spinner, #alive-counter { display: none; }
+            #board { order: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+            #board > :first-child { flex: 1; min-height: 0; }
+            #players-grid { height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; align-items: start; gap: 12px; padding: 3px; }
+            #action-panel { order: 2; max-height: 40%; overflow-y: auto; padding: 8px; flex-shrink: 0; }
+            #action-panel > * { margin-top: 0 !important; margin-bottom: 6px; }
+            #action-hint { font-size: 10px; }
+            #action-content button { min-height: 34px; padding: 4px 10px; }
+            #action-content .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 3px; }
+            #action-content > div:has(#btn-confirm-pick) { position: sticky; bottom: -8px; padding: 8px 0; background: var(--bg-secondary); z-index: 2; }
+            #action-content .patrol-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 190px; }
+            #action-content .patrol-node { min-height: 0; padding: 0; }
+            #screen-game:has(.patrol-grid, .story-choice, .pick-btn, .poison-btn) #board { display: none; }
+            #screen-game:has(.patrol-grid, .story-choice, .pick-btn, .poison-btn) #action-panel { max-height: none; flex: 1; min-height: 0; }
+            #board > :nth-child(2), #night-diary-card { display: none !important; }
+            body.show-log #board > :nth-child(2), body.show-diary #night-diary-card:not(.hidden) { display: flex !important; flex-direction: column; position: fixed; left: 8px; right: 8px; top: 96px; max-height: 60dvh; overflow-y: auto; z-index: 34; background: var(--bg-secondary); }
+            #screen-landing { min-height: 0; } #screen-landing > div { padding: 24px 16px; }
+            #screen-lobby > div { gap: 8px; } #screen-lobby .mono-card { padding: 10px; }
+            #screen-lobby .mono-card > * { margin-top: 6px !important; }
+            #screen-lobby p, #screen-lobby label { display: none; }
+            #screen-lobby input, #screen-lobby button { padding-top: 5px; padding-bottom: 5px; }
+            #role-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+            #role-config-grid > div { padding: 4px; }
+            #role-config-grid > div > div:first-child > span, #role-config-grid .text-\[11px\] { display: none; }
+            #gameover-card { padding: 12px; }
+            body:has(#confirm-bar:not(.hidden)) main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+            #toast-banner { top: 48px; bottom: auto; }
+            #reveal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+            #reveal-grid > div { padding: 3px 6px; text-align: left; } #reveal-grid svg { display: none; }
+        }
+
+        .target-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 128px; padding: 12px; border-radius: 12px; font-size: 12px; animation: deal .35s ease backwards; }
+        .target-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+
+        #night-scene { display: none; position: relative; overflow: hidden; border-radius: 12px; background: #101018; color: #e4e4e7; height: 220px; }
+        #screen-game:has(.story-choice, .patrol-grid) #night-scene { display: block; }
+        #night-scene svg { width: 100%; height: 100%; display: block; }
+        #night-scene p { position: absolute; top: 10px; left: 12px; right: 90px; font-size: 12px; }
+        #night-scene .moon, #night-scene .stars, #night-scene .fog { fill: #f4f4f5; }
+        #night-scene .houses path { fill: #2a2a35; }
+        #night-scene .win { fill: #d4d4d8; animation: flicker 3.2s ease-in-out infinite; }
+        #night-scene .stars circle { animation: flicker 2.6s ease-in-out infinite; }
+        #night-scene .stars circle:nth-child(even) { animation-delay: -1.3s; }
+        #night-scene .fog { opacity: .09; animation: drift 9s ease-in-out infinite alternate; }
+        @keyframes flicker { 50% { opacity: .25; } }
+        @keyframes drift { to { transform: translateX(130px); } }
+        @media (max-width: 640px) {
+            #screen-game:has(.story-choice, .patrol-grid) #action-panel { display: flex; flex-direction: column; }
+            #screen-game:has(.story-choice, .patrol-grid) #action-panel > * { flex-shrink: 0; }
+            #screen-game:has(.story-choice, .patrol-grid) #night-scene { flex: 1 0 90px; height: auto; margin-bottom: 0; }
+        }
+
+        @keyframes blink { 50% { opacity: .25; } }
+        @media (max-width: 640px) {
+            #action-panel:has(.patrol-intro, .patrol-grid), #action-panel:has(.patrol-intro, .patrol-grid) #action-content { display: flex; flex-direction: column; }
+            #action-panel:has(.patrol-intro, .patrol-grid) #action-content, .patrol-intro, #action-content > div:has(.patrol-grid) { flex: 0 0 auto; display: flex; flex-direction: column; }
+            #action-content > div:has(.patrol-grid) { justify-content: center; gap: 12px; }
+            #action-content > div > .patrol-grid { width: 100%; max-width: min(300px, 44dvh); gap: 14px; }
+                #action-content .choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            #action-content #btn-start-seq, #action-content #btn-skip-patrol { min-height: 48px; }
+        }
+        #dawn-modal.flex > div { animation: deal .45s ease 1.2s backwards; }
+        #dawn-modal.flex { animation: fadeIn .3s ease 1s backwards; }
+        @keyframes fadeIn { from { opacity: 0; } }
+    </style>
+</head>
+<body class="theme-night landing-grid">
+    <!-- Top Bar (Always accessible) -->
+    <header class="sticky top-0 z-30 border-b mono-border backdrop-blur-md" style="background: var(--bg-card);">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <button id="btn-top-landing" type="button" class="flex items-center gap-2.5 text-left group">
+                    <span class="w-8 h-8 rounded-full border mono-border flex items-center justify-center">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="12" r="8"></circle>
+                            <path d="M12 4a8 8 0 0 0 0 16"></path>
+                        </svg>
+                    </span>
+                    <div>
+                        <div class="text-sm font-semibold tracking-wider">狼人殺 · 極簡對決</div>
+                        <div id="conn-status-text" class="text-[11px] mono-text-secondary">單機模式 · 準備就緒</div>
+                    </div>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span id="role-badge-btn" class="hidden px-2.5 py-1.5 rounded-lg text-xs border mono-border mono-text-secondary"></span>
+                <button id="btn-open-guide" type="button" class="mono-btn-ghost px-3 py-1.5 rounded-lg text-xs font-medium">
+                    角色能力圖鑑
+                </button>
+                <button id="btn-back-lobby" type="button" class="hidden mono-btn-ghost px-3 py-1.5 rounded-lg text-xs font-medium">
+                    返回大廳
+                </button>
+                <button id="btn-theme-toggle" type="button" class="mono-btn-ghost px-3 py-1.5 rounded-lg text-xs font-medium">
+                    切換日夜
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast / Inline Message Banner -->
+    <div id="toast-banner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%]">
+        <div class="mono-card rounded-xl px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-3 shadow-xl">
+            <span id="toast-message"></span>
+            <button id="toast-close" type="button" class="mono-text-secondary hover:opacity-80 text-xs px-1">✕</button>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- 1. Landing Screen -->
+        <section id="screen-landing" class="min-h-[76vh] flex items-center justify-center">
+            <div class="relative mono-card rounded-3xl p-8 sm:p-12 max-w-2xl w-full text-center overflow-hidden">
+                <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full border mono-border opacity-30"></div>
+                <div class="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-60 h-60 rounded-full border mono-border opacity-40"></div>
+
+                <div class="relative z-10 space-y-6">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border mono-border text-[11px] tracking-widest mono-text-secondary">
+                        MONOCHROME SOCIAL DEDUCTION
+                    </div>
+                    <h1 class="text-3xl sm:text-5xl font-bold tracking-tight">狼人殺：極簡對決</h1>
+                    <p class="text-sm sm:text-base mono-text-secondary max-w-xl mx-auto leading-relaxed">
+                        純粹黑白美學、4～16 人自訂配置、PeerJS 點對點連線與防滑手機破綻的夜間守望機制。
+                        每位存活平民每晚皆需完成暗夜抉擇與 3×3 記憶校準，守望成功才能記住昨夜遇到的人與事，失敗只剩片段。
+                    </p>
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                        <button id="btn-enter-game" type="button" class="mono-btn-primary w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-semibold tracking-wide">
+                            進入遊戲
+                        </button>
+                        <button id="btn-landing-guide" type="button" class="mono-btn-ghost w-full sm:w-auto px-7 py-3.5 rounded-xl text-sm font-medium">
+                            角色能力圖鑑
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Lobby Screen -->
+        <section id="screen-lobby" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left: Mode & P2P Connection -->
+                <div class="lg:col-span-5 mono-card rounded-2xl p-5 space-y-5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-semibold">連線模式與身份</h2>
+                        <span id="peer-env-badge" class="text-[11px] px-2 py-0.5 rounded border mono-border mono-text-secondary">Checking Peer</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs mono-text-secondary mb-1.5">你的暱稱</label>
+                        <input id="input-nickname" type="text" maxlength="14" value="玩家一" class="w-full px-3.5 py-2.5 rounded-xl border mono-border text-sm bg-transparent focus:outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="mode-solo" type="button" class="mono-btn-primary py-2.5 rounded-xl text-xs font-medium">單機 AI</button>
+                        <button id="mode-host" type="button" class="mono-btn-ghost py-2.5 rounded-xl text-xs font-medium">建立房間</button>
+                        <button id="mode-join" type="button" class="mono-btn-ghost py-2.5 rounded-xl text-xs font-medium">加入房間</button>
+                    </div>
+
+                    <div id="host-panel" class="hidden p-4 rounded-xl border mono-border space-y-3" style="background: var(--bg-subtle);">
+                        <div class="text-xs mono-text-secondary">房間代碼（未滿員將由 AI 自動補位）</div>
+                        <div class="flex items-center gap-2">
+                            <input id="room-code-display" type="text" readonly class="flex-1 px-3 py-2 rounded-lg border mono-border text-xs font-mono bg-transparent">
+                            <button id="btn-copy-room" type="button" class="mono-btn-ghost px-3 py-2 rounded-lg text-xs">複製</button>
+                        </div>
+                        <div id="connected-peers-list" class="text-xs mono-text-secondary">已連線：僅房主（1 人）</div>
+                    </div>
+
+                    <div id="join-panel" class="hidden p-4 rounded-xl border mono-border space-y-3" style="background: var(--bg-subtle);">
+                        <label class="block text-xs mono-text-secondary">輸入房主代碼</label>
+                        <div class="flex items-center gap-2">
+                            <input id="join-room-input" type="text" placeholder="例如 WW-XXXXXX" class="flex-1 px-3 py-2 rounded-lg border mono-border text-xs font-mono bg-transparent">
+                            <button id="btn-connect-room" type="button" class="mono-btn-primary px-4 py-2 rounded-lg text-xs font-medium">連線</button>
+                        </div>
+                        <div id="join-status-text" class="text-xs mono-text-secondary">尚未連線</div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button id="btn-start-game" type="button" class="mono-btn-primary w-full py-3.5 rounded-xl text-sm font-semibold">
+                            開始對局
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: Custom Player Count & Role Config (4-16) -->
+                <div class="lg:col-span-7 mono-card rounded-2xl p-5 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-semibold">人數與角色自訂（4～16 人）</h2>
+                            <p class="text-xs mono-text-secondary">可自由調整各角色數量，或一鍵套用經典預設</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" data-preset="6" class="preset-btn mono-btn-ghost px-2.5 py-1 rounded-lg text-xs">6 人</button>
+                            <button type="button" data-preset="9" class="preset-btn mono-btn-ghost px-2.5 py-1 rounded-lg text-xs">9 人</button>
+                            <button type="button" data-preset="12" class="preset-btn mono-btn-ghost px-2.5 py-1 rounded-lg text-xs">12 人</button>
+                        </div>
+                    </div>
+
+                    <div id="role-config-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+                    <div class="p-3.5 rounded-xl border mono-border flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div id="config-summary" class="font-medium">總人數：9 人</div>
+                        <div id="config-balance" class="mono-text-secondary">陣營平衡：狼人 3 / 好人 6</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Game Screen -->
+        <section id="screen-game" class="hidden space-y-5">
+            <!-- Status Banner -->
+            <div class="mono-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div id="banner-spinner" class="hidden w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style="border-color: var(--text-primary); border-top-color: transparent;"></div>
+                    <div>
+                        <div id="phase-title" class="text-lg font-semibold">第 1 夜 · 黑夜降臨</div>
+                        <div id="phase-subtitle" class="text-xs mono-text-secondary">請等待各陣營完成夜間行動</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span id="alive-counter" class="px-3 py-1.5 rounded-lg border mono-border">存活：0 / 0</span>
+                    <button id="btn-show-log" type="button" class="sm:hidden mono-btn-ghost px-3 py-1.5 rounded-lg">紀錄</button>
+                    <button id="btn-show-diary" type="button" class="sm:hidden mono-btn-ghost px-3 py-1.5 rounded-lg">夜記</button>
+                    <button id="btn-restart-game" type="button" class="mono-btn-ghost px-3 py-1.5 rounded-lg">重新開局</button>
+                </div>
+            </div>
+
+            <!-- Action Panel -->
+            <div id="action-panel" class="mono-card rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 id="action-title" class="text-sm font-semibold tracking-wide">當前行動</h3>
+                    <span id="action-hint" class="text-xs mono-text-secondary"></span>
+                </div>
+                <div id="action-content" class="space-y-3">
+                    <p class="text-xs mono-text-secondary">等待回合推進...</p>
+                </div>
+                <div id="night-scene" aria-hidden="true">
+                    <svg viewBox="0 0 370 200" preserveAspectRatio="xMidYMax slice"><circle class="moon" cx="292" cy="82" r="24"/><g class="stars"><circle cx="40" cy="30" r="1.5"/><circle cx="112" cy="62" r="1"/><circle cx="185" cy="22" r="1.8"/><circle cx="238" cy="90" r="1"/><circle cx="345" cy="100" r="1.4"/></g><g class="houses"><path d="M8 200V150l30-26 30 26V200z"/><rect class="win" style="animation-delay:-0.0s" x="32" y="164" width="11" height="13"/><path d="M78 200V132l30-26 30 26V200z"/><rect class="win" style="animation-delay:-0.7s" x="102" y="146" width="11" height="13"/><path d="M150 200V160l30-26 30 26V200z"/><rect class="win" style="animation-delay:-1.4s" x="174" y="174" width="11" height="13"/><path d="M226 200V140l30-26 30 26V200z"/><rect class="win" style="animation-delay:-2.0999999999999996s" x="250" y="154" width="11" height="13"/><path d="M298 200V154l30-26 30 26V200z"/><rect class="win" style="animation-delay:-2.8s" x="322" y="168" width="11" height="13"/></g><ellipse class="fog" cx="120" cy="188" rx="170" ry="14"/></svg>
+                    <p>夜深了。留意身邊經過的人和聲音。</p>
+                </div>
+            </div>
+
+            <!-- Night Diary Card (Collapsible, shown after night resolution) -->
+            <div id="night-diary-card" class="hidden mono-card rounded-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full" style="background: var(--text-primary);"></span>
+                        <h3 class="text-sm font-semibold">個人夜間活動紀錄（夜記）</h3>
+                    </div>
+                    <button id="btn-toggle-diary" type="button" class="mono-btn-ghost px-2.5 py-1 rounded-lg text-xs">收合</button>
+                </div>
+                <div id="night-diary-text" class="text-sm leading-relaxed"></div>
+            </div>
+
+            <!-- Main Grid: Players + Personal Log -->
+            <div id="board" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-8">
+                    <div id="players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+                </div>
+                <div class="lg:col-span-4 mono-card rounded-2xl p-4 flex flex-col max-h-[540px]">
+                    <div class="flex items-center justify-between pb-3 border-b mono-border">
+                        <h3 class="text-sm font-semibold">對局紀錄</h3>
+                        <span class="text-[11px] mono-text-secondary">僅顯示可見資訊</span>
+                    </div>
+                    <div id="game-log" class="flex-1 overflow-y-auto custom-scroll space-y-2 pt-3 text-xs leading-relaxed"></div>
+                </div>
+            </div>
+
+            <!-- End Game Reveal Card -->
+            <div id="gameover-card" class="hidden mono-card rounded-2xl p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div id="winner-title" class="text-2xl font-bold">遊戲結束</div>
+                        <div id="winner-reason" class="text-xs mono-text-secondary mt-1"></div>
+                    </div>
+                    <button id="btn-gameover-lobby" type="button" class="mono-btn-primary px-5 py-2.5 rounded-xl text-sm font-medium">
+                        回到大廳
+                    </button>
+                    <button id="btn-again" type="button" class="mono-btn-ghost px-5 py-2.5 rounded-xl text-sm">再玩一局</button>
+                    <button id="btn-see-board" type="button" class="mono-btn-ghost px-5 py-2.5 rounded-xl text-sm">查看場面</button>
+                </div>
+                <div id="reveal-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Role Guide Modal -->
+    <div id="role-guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px);">
+        <div class="mono-card rounded-2xl max-w-3xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+            <div class="p-5 border-b mono-border flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-semibold">角色能力圖鑑</h2>
+                    <p class="text-xs mono-text-secondary">檢視各陣營技能、夜間節奏與防場外同步機制</p>
+                </div>
+                <button id="btn-close-guide" type="button" class="mono-btn-ghost px-3 py-1.5 rounded-lg text-xs">關閉 (Esc)</button>
+            </div>
+
+            <div class="px-5 pt-4 flex flex-wrap gap-2">
+                <button type="button" data-guide-tab="all" class="guide-tab mono-btn-primary px-3 py-1.5 rounded-lg text-xs">全部</button>
+                <button type="button" data-guide-tab="god" class="guide-tab mono-btn-ghost px-3 py-1.5 rounded-lg text-xs">好人陣營（神職）</button>
+                <button type="button" data-guide-tab="villager" class="guide-tab mono-btn-ghost px-3 py-1.5 rounded-lg text-xs">好人陣營（平民）</button>
+                <button type="button" data-guide-tab="wolf" class="guide-tab mono-btn-ghost px-3 py-1.5 rounded-lg text-xs">狼人陣營</button>
+            </div>
+
+            <div id="role-guide-list" class="p-5 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+    </div>
+
+    <div id="confirm-bar" class="fixed inset-x-0 bottom-0 z-40 hidden p-3" style="background: var(--bg-secondary); padding-bottom: calc(12px + env(safe-area-inset-bottom));">
+        <div class="max-w-md mx-auto flex gap-2">
+            <button id="confirm-no" type="button" class="mono-btn-ghost px-4 py-3 rounded-xl text-sm">取消</button>
+            <button id="confirm-yes" type="button" class="mono-btn-primary flex-1 py-3 rounded-xl text-sm font-semibold"></button>
+        </div>
+    </div>
+    <div id="phase-fx" aria-hidden="true"><span></span><span class="phase-fx-title"></span></div>
+    <div id="dawn-modal" role="dialog" aria-modal="true" aria-label="昨夜夜記" class="fixed inset-0 z-40 hidden items-center justify-center p-4" style="background: var(--bg-primary);">
+        <div class="mono-card rounded-3xl p-6 w-full max-w-sm flex flex-col gap-4" style="max-height: 100%;">
+            <h2 class="text-xl font-bold text-center">昨夜夜記</h2>
+            <div id="dawn-text" class="text-base leading-relaxed overflow-y-auto"></div>
+            <button id="btn-dawn-ok" type="button" class="mono-btn-primary w-full py-3.5 rounded-xl text-sm font-semibold shrink-0">確認，進入白天</button>
+        </div>
+    </div>
+    <div id="draw-modal" class="fixed inset-0 z-40 hidden overflow-y-auto p-4" style="background: var(--bg-primary);"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Role metadata & SVG icons
+            const ROLES = {
+                werewolf: {
+                    key: 'werewolf',
+                    name: '狼人',
+                    faction: 'wolf',
+                    group: 'wolf',
+                    phaseTag: '每夜襲擊',
+                    desc: '夜間與同伴共同選定一名目標發動襲擊。白天可偽裝身份混淆視聽，與狼隊友配合贏得勝利。',
+                    tip: '注意守衛與女巫的防禦節奏，避免盲目集中踩刀。'
+                },
+                villager: {
+                    key: 'villager',
+                    name: '平民',
+                    faction: 'good',
+                    group: 'villager',
+                    phaseTag: '夜間守望',
+                    desc: '每晚進行「暗夜抉擇＋3×3 序列記憶」互動，遮蔽場外滑手機破綻；成功會在夜記保留完整遭遇，失敗或跳過只剩片段。',
+                    tip: '白天專注邏輯對跳與投票軌跡，善用夜記線索輔助推理。'
+                },
+                seer: {
+                    key: 'seer',
+                    name: '預言家',
+                    faction: 'good',
+                    group: 'god',
+                    phaseTag: '每夜查驗',
+                    desc: '每晚查驗一名玩家屬於「好人（金水）」或「狼人（查殺）」。',
+                    tip: '適時帶隊或留警徽/邏輯線索，避免過早暴露卻無保護。'
+                },
+                witch: {
+                    key: 'witch',
+                    name: '女巫',
+                    faction: 'good',
+                    group: 'god',
+                    phaseTag: '解藥／毒藥',
+                    desc: '擁有解藥一瓶與毒藥一瓶（各限用一次）。夜間可得知今晚倒牌者並決定是否救治或毒殺。',
+                    tip: '解藥常在首夜或關鍵神職倒下時發揮最大價值。'
+                },
+                hunter: {
+                    key: 'hunter',
+                    name: '獵人',
+                    faction: 'good',
+                    group: 'god',
+                    phaseTag: '臨終開槍',
+                    desc: '若非被女巫毒殺而淘汰，可開槍帶走一名場上玩家。',
+                    tip: '發言保持底氣，讓狼人在放逐與刀法上有所顧忌。'
+                },
+                guard: {
+                    key: 'guard',
+                    name: '守衛',
+                    faction: 'good',
+                    group: 'god',
+                    phaseTag: '每夜守護',
+                    desc: '每晚守護一名玩家免於狼人襲擊，但不可連續兩晚守護同一人。',
+                    tip: '與女巫解藥錯開節奏，避免同守同救反噬。'
+                }
+            };
+
+            const PATROL_SCENARIOS = [
+                {
+                    id: 'lantern_alley',
+                    prompt: '村口燈籠忽明忽滅，石板路傳來輕微腳步聲。',
+                    choices: [
+                        { id: 'watch_gate', label: '伏擊巷口觀察', narrative: '我壓低呼吸伏在巷口，記下幾道匆匆掠過的黑影' },
+                        { id: 'extinguish_lamp', label: '吹熄油燈隱蔽', narrative: '我吹熄門前油燈退入陰影，讓巡夜者無從察覺' }
+                    ]
+                },
+                {
+                    id: 'well_whisper',
+                    prompt: '廣場水井底部隱約回盪著低語，井緣殘留濕潤泥印。',
+                    choices: [
+                        { id: 'check_tracks', label: '核對泥印方向', narrative: '我借著微光核對井邊泥印，將可疑路線記在心裡' },
+                        { id: 'step_back', label: '退守鐘樓暗處', narrative: '我悄然退守鐘樓陰影，默默記下整座村莊的靜謐' }
+                    ]
+                },
+                {
+                    id: 'wind_chime',
+                    prompt: '北風吹過木屋窗櫺，遠處傳來一聲短促的金屬碰撞。',
+                    choices: [
+                        { id: 'mark_window', label: '標記窗栓位置', narrative: '我檢查了各戶窗栓並記下異響方位，靜候晨曦' },
+                        { id: 'hold_breath', label: '屏息傾聽餘音', narrative: '我屏息辨識風聲中的異樣節奏，直到天色泛白' }
+                    ]
+                }
+            ];
+
+            PATROL_SCENARIOS.forEach(sc => sc.choices.push(
+                { id: 'roof', label: '爬上屋頂遠望', narrative: '我悄悄爬上屋頂，伏低身子看著整條街' },
+                { id: 'knock', label: '敲鄰居門示警', narrative: '我輕敲鄰居的門板三下，提醒他們把門閂好' }
+            ));
+
+            const ICONS = {
+                watch_gate: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
+                extinguish_lamp: '<path d="M9 11h6v10H9zM12 11V8M10 3l4 4M14 3l-4 4"/>',
+                check_tracks: '<ellipse cx="8" cy="8" rx="2.5" ry="4"/><ellipse cx="16" cy="14" rx="2.5" ry="4"/><path d="M7 15h3M14 21h3"/>',
+                step_back: '<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 22h4"/>',
+                mark_window: '<path d="M4 4h16v16H4zM12 4v16M4 12h16"/>',
+                hold_breath: '<path d="M7 9a5 5 0 0 1 10 0c0 4-4 4-4 8a3 3 0 0 1-6 0M10 10a2 2 0 0 1 4 0"/>',
+                roof: '<path d="M2 12l10-8 10 8M5 10v10h14V10M10 20v-6h4v6"/>',
+                knock: '<path d="M6 21V3h12v18M3 21h18M14 12h1"/>',
+                moon: '<path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/>',
+                sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'
+            };
+            const lineIcon = (k, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+
+            const PRESETS = {
+                6: { werewolf: 2, villager: 2, seer: 1, witch: 1, hunter: 0, guard: 0 },
+                9: { werewolf: 3, villager: 3, seer: 1, witch: 1, hunter: 1, guard: 0 },
+                12: { werewolf: 4, villager: 4, seer: 1, witch: 1, hunter: 1, guard: 1 }
+            };
+
+            function renderRoleIconSvg(roleKey, cls = 'w-5 h-5') {
+                const icons = {
+                    werewolf: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9l4-5 4 4 4-4 4 5-2 9-6 3-6-3-2-9z"/><circle cx="9.5" cy="13" r="1.1" fill="currentColor"/><circle cx="14.5" cy="13" r="1.1" fill="currentColor"/></svg>`,
+                    villager: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>`,
+                    seer: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>`,
+                    witch: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6l-1 5 4 8a4 4 0 0 1-3.6 5H9.6A4 4 0 0 1 6 16l4-8-1-5z"/><path d="M7.5 14h9"/></svg>`,
+                    hunter: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="2" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="22" y2="12"/></svg>`,
+                    guard: `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3.5v6c0 5-3.4 8.5-8 9.5-4.6-1-8-4.5-8-9.5v-6L12 3z"/></svg>`
+                };
+                return icons[roleKey] || icons.villager;
+            }
+
+            function renderPortraitSvg(isAlive) {
+                return `
+                    <svg class="w-10 h-10 rounded-full border mono-border p-1.5" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <circle cx="24" cy="17" r="7.5" fill="currentColor" fill-opacity="${isAlive ? '0.16' : '0.06'}" />
+                        <path d="M9 41c0-7.5 6.7-12.5 15-12.5S39 33.5 39 41" fill="currentColor" fill-opacity="${isAlive ? '0.12' : '0.05'}" />
+                        ${!isAlive ? '<line x1="10" y1="10" x2="38" y2="38" stroke-width="2" />' : ''}
+                    </svg>
+                `;
+            }
+
+            function escapeHtml(str) {
+                return String(str ?? '').replace(/[&<>"']/g, ch => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[ch]));
+            }
+
+            // State
+            let gameEpoch = 0;
+            let roleConfig = { ...PRESETS[9] };
+            let netMode = 'solo'; // 'solo' | 'host' | 'client'
+            let peerInstance = null;
+            let hostConn = null;
+            let clientConns = []; // { peerId, conn, name }
+            let remoteActionResolver = null;
+            let toastTimer = null;
+            let activeGuideTab = 'all';
+
+            const state = {
+                phase: 'lobby', // lobby | night | day | gameover
+                day: 0,
+                myId: 0,
+                players: [],
+                witchPotions: { heal: true, poison: true },
+                lastGuardTarget: null,
+                nightData: null,
+                myDiaryHistory: []
+            };
+
+            // Toast helper (no alert/confirm)
+            function showToast(msg, duration = 3200) {
+                const banner = document.getElementById('toast-banner');
+                const text = document.getElementById('toast-message');
+                if (!banner || !text) return;
+                text.textContent = msg;
+                banner.classList.remove('hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => banner.classList.add('hidden'), duration);
+            }
+
+            function setTheme(theme) {
+                document.body.classList.remove('theme-day', 'theme-night');
+                document.body.classList.add(theme === 'day' ? 'theme-day' : 'theme-night');
+            }
+
+            function showScreen(name) {
+                document.body.classList.toggle('playing', name === 'game');
+                document.body.classList.remove('show-log', 'show-diary');
+                ['landing', 'lobby', 'game'].forEach(s => {
+                    const el = document.getElementById(`screen-${s}`);
+                    if (el) el.classList.toggle('hidden', s !== name);
+                });
+                document.getElementById('btn-back-lobby').classList.toggle('hidden', name !== 'game');
+            }
+
+            function sleep(ms, epoch) {
+                return new Promise(resolve => {
+                    setTimeout(() => resolve(epoch === gameEpoch), ms);
+                });
+            }
+
+            function bumpEpoch() {
+                gameEpoch += 1;
+                remoteActionResolver = null;
+                voteHandler = null;
+                remoteVotes.clear();
+                suspicion = {};
+                votePick = null;
+                played.clear();
+                document.getElementById('phase-title').textContent = '';
+                hideBar();
+                hideDawn();
+                diaryAcks.clear();
+                document.getElementById('draw-modal').classList.add('hidden');
+                speeches = {};
+            }
+
+            // Role Config UI
+            function renderRoleConfig() {
+                const grid = document.getElementById('role-config-grid');
+                if (!grid) return;
+                const keys = ['werewolf', 'villager', 'seer', 'witch', 'hunter', 'guard'];
+                grid.innerHTML = keys.map(key => {
+                    const r = ROLES[key];
+                    const count = roleConfig[key] || 0;
+                    return `
+                        <div class="p-3 rounded-xl border mono-border flex items-center justify-between gap-2" style="background: var(--bg-subtle);">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-8 h-8 rounded-lg border mono-border flex items-center justify-center">${renderRoleIconSvg(key, 'w-4 h-4')}</span>
+                                <div>
+                                    <div class="text-sm font-medium">${r.name}</div>
+                                    <div class="text-[11px] mono-text-secondary">${r.phaseTag}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" data-role-delta="${key}:-1" class="mono-btn-ghost w-7 h-7 rounded-lg text-xs font-bold">-</button>
+                                <span class="w-6 text-center text-sm font-mono">${count}</span>
+                                <button type="button" data-role-delta="${key}:+1" class="mono-btn-ghost w-7 h-7 rounded-lg text-xs font-bold">+</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const total = Object.values(roleConfig).reduce((a, b) => a + b, 0);
+                const wolves = roleConfig.werewolf || 0;
+                const goods = total - wolves;
+                document.getElementById('config-summary').textContent = `總人數：${total} 人`;
+
+                const balanceEl = document.getElementById('config-balance');
+                if (total < 4 || total > 16) {
+                    balanceEl.textContent = '人數需介於 4～16 人';
+                } else if (wolves <= 0) {
+                    balanceEl.textContent = '至少需要 1 名狼人';
+                } else if (wolves >= goods) {
+                    balanceEl.textContent = `陣營失衡：狼人 ${wolves} / 好人 ${goods}`;
+                } else {
+                    balanceEl.textContent = `陣營平衡：狼人 ${wolves} / 好人 ${goods}`;
+                }
+            }
+
+            function adjustRole(key, delta) {
+                const total = Object.values(roleConfig).reduce((a, b) => a + b, 0);
+                const next = (roleConfig[key] || 0) + delta;
+                if (next < 0) return;
+                if (delta > 0 && total >= 16) {
+                    showToast('人數上限為 16 人');
+                    return;
+                }
+                if (key === 'seer' || key === 'witch' || key === 'hunter' || key === 'guard') {
+                    if (next > 2) return;
+                }
+                roleConfig[key] = next;
+                renderRoleConfig();
+            }
+
+            // Role Guide Modal
+            function renderRoleGuide() {
+                const container = document.getElementById('role-guide-list');
+                if (!container) return;
+                const items = Object.values(ROLES).filter(r => activeGuideTab === 'all' || r.group === activeGuideTab);
+                container.innerHTML = items.map(r => `
+                    <div class="p-4 rounded-xl border mono-border space-y-2" style="background: var(--bg-subtle);">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-9 h-9 rounded-lg border mono-border flex items-center justify-center">${renderRoleIconSvg(r.key, 'w-5 h-5')}</span>
+                                <div>
+                                    <div class="text-sm font-semibold">${r.name}</div>
+                                    <div class="text-[11px] mono-text-secondary">${r.faction === 'wolf' ? '狼人陣營' : '好人陣營'}</div>
+                                </div>
+                            </div>
+                            <span class="text-[11px] px-2 py-0.5 rounded border mono-border mono-text-secondary">${r.phaseTag}</span>
+                        </div>
+                        <p class="text-xs leading-relaxed">${r.desc}</p>
+                        <p class="text-[11px] mono-text-secondary">提示：${r.tip}</p>
+                    </div>
+                `).join('');
+
+                document.querySelectorAll('.guide-tab').forEach(btn => {
+                    const active = btn.dataset.guideTab === activeGuideTab;
+                    btn.className = `guide-tab px-3 py-1.5 rounded-lg text-xs ${active ? 'mono-btn-primary' : 'mono-btn-ghost'}`;
+                });
+            }
+
+            function openGuideModal() {
+                renderRoleGuide();
+                const modal = document.getElementById('role-guide-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function closeGuideModal() {
+                const modal = document.getElementById('role-guide-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+
+            // PeerJS P2P Networking with Offline Fallback
+            function detectPeerAvailability() {
+                const badge = document.getElementById('peer-env-badge');
+                if (window.__PEER_CDN_FAILED__ || typeof window.Peer === 'undefined') {
+                    badge.textContent = 'Offline Fallback';
+                    return false;
+                }
+                badge.textContent = 'PeerJS Ready';
+                return true;
+            }
+
+            function cleanupPeer() {
+                try {
+                    clientConns.forEach(c => c.conn && c.conn.close());
+                    clientConns = [];
+                    if (hostConn) {
+                        hostConn.close();
+                        hostConn = null;
+                    }
+                    if (peerInstance) {
+                        peerInstance.destroy();
+                        peerInstance = null;
+                    }
+                } catch (_) {
+                    // ignore cleanup errors
+                }
+            }
+
+            function setNetMode(mode) {
+                netMode = mode;
+                ['solo', 'host', 'join'].forEach(m => {
+                    const btn = document.getElementById(`mode-${m}`);
+                    btn.className = `py-2.5 rounded-xl text-xs font-medium ${m === mode ? 'mono-btn-primary' : 'mono-btn-ghost'}`;
+                });
+                document.getElementById('host-panel').classList.toggle('hidden', mode !== 'host');
+                document.getElementById('join-panel').classList.toggle('hidden', mode !== 'join');
+                document.getElementById('btn-start-game').classList.toggle('hidden', mode === 'join');
+
+                if (mode === 'host') {
+                    initHostPeer();
+                } else if (mode === 'solo') {
+                    cleanupPeer();
+                    document.getElementById('conn-status-text').textContent = '單機模式 · 準備就緒';
+                }
+            }
+
+            function initHostPeer() {
+                cleanupPeer();
+                if (!detectPeerAvailability()) {
+                    showToast('PeerJS 離線降級：仍可單機 AI 開局');
+                    document.getElementById('conn-status-text').textContent = 'Offline Fallback · 單機可用';
+                    return;
+                }
+                const roomId = 'WW-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+                document.getElementById('room-code-display').value = roomId;
+                document.getElementById('conn-status-text').textContent = `房主連線中 · ${roomId}`;
+
+                try {
+                    peerInstance = new Peer(roomId);
+                    peerInstance.on('open', id => {
+                        document.getElementById('room-code-display').value = id;
+                        updateHostPeersList();
+                    });
+                    peerInstance.on('connection', conn => {
+                        conn.on('data', data => handleHostIncoming(conn, data));
+                        conn.on('close', () => {
+                            diaryAcks.get(conn.peer)?.();
+                            clientConns = clientConns.filter(item => item.conn !== conn);
+                            updateHostPeersList();
+                        });
+                    });
+                    peerInstance.on('error', () => {
+                        showToast('連線服務暫時不可用，已啟用離線備援');
+                        document.getElementById('conn-status-text').textContent = 'Offline Fallback';
+                    });
+                } catch (_) {
+                    document.getElementById('conn-status-text').textContent = 'Offline Fallback';
+                }
+            }
+
+            function updateHostPeersList() {
+                const names = ['房主', ...clientConns.map(c => c.name || '連線玩家')];
+                document.getElementById('connected-peers-list').textContent = `已連線（${names.length} 人）：${names.join('、')}`;
+            }
+
+            function joinHostRoom() {
+                if (!detectPeerAvailability()) {
+                    document.getElementById('join-status-text').textContent = '目前處於 Offline Fallback，無法連線遠端房間。';
+                    return;
+                }
+                const targetId = (document.getElementById('join-room-input').value || '').trim();
+                if (!targetId) {
+                    showToast('請輸入房間代碼');
+                    return;
+                }
+                cleanupPeer();
+                const nickname = (document.getElementById('input-nickname').value || '玩家').trim();
+                document.getElementById('join-status-text').textContent = '正在建立連線...';
+
+                try {
+                    peerInstance = new Peer();
+                    peerInstance.on('open', () => {
+                        hostConn = peerInstance.connect(targetId);
+                        hostConn.on('open', () => {
+                            document.getElementById('join-status-text').textContent = '已連線至房間，等待房主開局...';
+                            document.getElementById('conn-status-text').textContent = `已連線 · ${targetId}`;
+                            hostConn.send({ type: 'hello', name: nickname });
+                        });
+                        hostConn.on('data', data => handleClientIncoming(data));
+                        hostConn.on('close', () => {
+                            document.getElementById('join-status-text').textContent = '與房主中斷連線';
+                        });
+                    });
+                    peerInstance.on('error', () => {
+                        document.getElementById('join-status-text').textContent = '連線失敗，請檢查房間代碼或網路。';
+                    });
+                } catch (_) {
+                    document.getElementById('join-status-text').textContent = '連線初始化失敗。';
+                }
+            }
+
+            function sendToPlayer(player, payload) {
+                if (!player || !player.peerId) return;
+                const entry = clientConns.find(c => c.peerId === player.peerId);
+                if (entry && entry.conn && entry.conn.open) {
+                    entry.conn.send(payload);
+                }
+            }
+
+            function broadcastState(payload) {
+                clientConns.forEach(entry => {
+                    if (entry.conn && entry.conn.open) {
+                        entry.conn.send(payload);
+                    }
+                });
+            }
+
+            function handleHostIncoming(conn, data) {
+                if (!data || typeof data !== 'object') return;
+                if (data.type === 'hello') {
+                    const existing = clientConns.find(c => c.conn === conn);
+                    if (existing) {
+                        existing.name = escapeHtml(data.name || '連線玩家');
+                    } else {
+                        clientConns.push({ peerId: conn.peer, conn, name: escapeHtml(data.name || '連線玩家') });
+                    }
+                    updateHostPeersList();
+                } else if (data.type === 'chat') {
+                    judgeSpeech(state.players.find(p => p.peerId === conn.peer), data.text);
+                } else if (data.type === 'diary_ok') {
+                    diaryAcks.get(conn.peer)?.();
+                } else if (data.type === 'vote') {
+                    remoteVotes.get(conn.peer)?.(data.result);
+                } else if (data.type === 'action_result') {
+                    if (typeof remoteActionResolver === 'function') {
+                        remoteActionResolver(data.result);
+                    }
+                }
+            }
+
+            function waitForRemoteAction(timeoutMs = 30000, fallbackValue = null) {
+                const epochAtStart = gameEpoch;
+                return new Promise(resolve => {
+                    let settled = false;
+                    const finish = val => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        remoteActionResolver = null;
+                        resolve(epochAtStart === gameEpoch ? (val !== undefined ? val : fallbackValue) : fallbackValue);
+                    };
+                    const timer = setTimeout(() => finish(fallbackValue), timeoutMs);
+                    remoteActionResolver = finish;
+                });
+            }
+
+            async function handleClientIncoming(data) {
+                if (!data || typeof data !== 'object') return;
+                const epoch = gameEpoch;
+
+                if (data.type === 'game_start') {
+                    showScreen('game');
+                    state.myId = data.myId;
+                    state.players = data.players || [];
+                    played.clear();
+                    speeches = {};
+                    state.myDiaryHistory = [];
+                    document.getElementById('gameover-card').classList.add('hidden');
+                    document.getElementById('night-diary-card').classList.add('hidden');
+                    document.getElementById('game-log').innerHTML = '';
+                    updateRoleBadge();
+                    renderPlayersGrid();
+                    addLog('已加入對局，等待夜晚開始。');
+                    const me = state.players.find(p => p.id === state.myId);
+                    await drawRole(me.role);
+                    if (epoch === gameEpoch && hostConn && hostConn.open) {
+                        hostConn.send({ type: 'vote', result: 'ready' });
+                    }
+                } else if (data.type === 'state_sync') {
+                    state.phase = data.phase || state.phase;
+                    if (data.phase === 'night') speeches = {};
+                    state.day = data.day ?? state.day;
+                    state.players = data.players || state.players;
+                    setTheme(state.phase === 'day' ? 'day' : 'night');
+                    updateStatusBanner(data.title || '', data.subtitle || '', state.phase === 'night');
+                    renderPlayersGrid();
+                } else if (data.type === 'speech') {
+                    speeches[data.id] = data.text;
+                    renderPlayersGrid();
+                } else if (data.type === 'log') {
+                    addLog(data.text, false);
+                } else if (data.type === 'request_villager_patrol') {
+                    const res = await promptVillagerMemory(data.day || state.day, epoch);
+                    if (hostConn && hostConn.open) {
+                        hostConn.send({ type: 'action_result', result: res });
+                    }
+                } else if (data.type === 'request_vote') {
+                    await dawnRead;
+                    const result = await promptCardVote(epoch, text => hostConn && hostConn.send({ type: 'chat', text }));
+                    if (hostConn && hostConn.open) hostConn.send({ type: 'vote', result });
+                } else if (data.type === 'request_target') {
+                    const pick = await promptTargetSelection(data.title, data.hint, data.candidates || [], epoch, true);
+                    if (hostConn && hostConn.open) {
+                        hostConn.send({ type: 'action_result', result: pick });
+                    }
+                } else if (data.type === 'request_witch') {
+                    const pick = await promptWitchAction(data.victimName, data.canHeal, data.canPoison, data.candidates || [], epoch);
+                    if (hostConn && hostConn.open) {
+                        hostConn.send({ type: 'action_result', result: pick });
+                    }
+                } else if (data.type === 'night_diary') {
+                    if (data.diary) {
+                        state.myDiaryHistory.push(data.diary);
+                        showNightDiaryCard(data.diary);
+                        dawnRead = showDawnDiary(data.diary).then(() => {
+                            if (epoch === gameEpoch && hostConn && hostConn.open) hostConn.send({ type: 'diary_ok' });
+                        });
+                    }
+                } else if (data.type === 'gameover') {
+                    hideDawn();
+                    renderGameOver(data.winner, data.reason, data.players || []);
+                }
+            }
+
+            // UI Rendering
+            function updateRoleBadge() {
+                const me = state.players.find(p => p.id === state.myId);
+                const badge = document.getElementById('role-badge-btn');
+                if (!me) {
+                    badge.classList.add('hidden');
+                    return;
+                }
+                const r = ROLES[me.role] || ROLES.villager;
+                badge.textContent = `身份：${r.name}`;
+                badge.classList.remove('hidden');
+            }
+
+            function updateStatusBanner(title, subtitle, isNight) {
+                if (isNight) document.body.classList.remove('show-diary', 'show-log');
+                if (title && document.getElementById('phase-title').textContent !== title) {
+                    const fx = document.getElementById('phase-fx');
+                    fx.children[0].innerHTML = lineIcon(isNight ? 'moon' : 'sun', 88);
+                    fx.children[1].textContent = title;
+                    fx.classList.remove('play');
+                    void fx.offsetWidth;
+                    fx.classList.add('play');
+                }
+                document.getElementById('phase-title').textContent = title;
+                document.getElementById('phase-subtitle').textContent = subtitle;
+                document.getElementById('banner-spinner').classList.toggle('hidden', !isNight);
+                const alive = state.players.filter(p => p.alive).length;
+                document.getElementById('alive-counter').textContent = `存活：${alive} / ${state.players.length}`;
+            }
+
+            function renderPlayersGrid() {
+                const grid = document.getElementById('players-grid');
+                if (!grid) return;
+                grid.innerHTML = state.players.map((p, i) => {
+                    const isMe = p.id === state.myId;
+                    const roleInfo = p.role ? ROLES[p.role] : null;
+                    const showRole = isMe || state.phase === 'gameover';
+                    return `
+                        <div data-id="${p.id}" ${voteHandler && p.alive ? 'role="button" tabindex="0"' : ''} class="player-card ${voteHandler && p.alive ? 'cursor-pointer hover:-translate-y-0.5' : ''} mono-card rounded-xl p-3 flex flex-col items-center text-center gap-1.5 ${votePick === p.id ? '' : ''}${votePick === p.id ? 'selected' : ''} ${!p.alive ? 'dead' : ''} ${p.speaking ? 'speaking' : ''} ${p.alive ? fx('in' + p.id, 'fx-deal', i * 50) : fx('dead' + p.id, 'fx-fall', 1200)}">
+                            <div class="w-full flex items-center justify-between text-[11px] mono-text-secondary">
+                                <span class="font-mono">${p.number} 號</span>
+                                <span>${p.alive ? (p.isBot ? 'AI' : '玩家') : '淘汰'}</span>
+                            </div>
+                            ${renderPortraitSvg(p.alive)}
+                            <div class="text-xs font-medium truncate w-full">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}</div>
+                            <div class="text-[11px] mono-text-secondary">${showRole && roleInfo ? roleInfo.name : '未知身份'}</div>
+                            ${speeches[p.id] ? `<div class="speech w-full mt-1 px-2 py-1.5 rounded-lg border mono-border text-xs leading-snug text-left break-words ${fx('say' + state.day + '-' + p.id, 'fx-pop')}">「${escapeHtml(speeches[p.id])}」</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function addLog(htmlOrText, escape = true) {
+                const log = document.getElementById('game-log');
+                if (!log) return;
+                const item = document.createElement('div');
+                item.className = 'p-2.5 rounded-lg border mono-border';
+                item.style.background = 'var(--bg-subtle)';
+                item.innerHTML = escape ? escapeHtml(htmlOrText) : htmlOrText;
+                log.appendChild(item);
+                log.scrollTop = log.scrollHeight;
+            }
+
+            function showNightDiaryCard(htmlText) {
+                const card = document.getElementById('night-diary-card');
+                const content = document.getElementById('night-diary-text');
+                if (!card || !content || !htmlText) return;
+                content.innerHTML = htmlText;
+                card.classList.remove('hidden');
+                document.getElementById('btn-show-diary').classList.add('has-new');
+                addLog(`<span class="mono-text-secondary">[個人夜記]</span> ${htmlText}`, false);
+            }
+
+            // Interactive Prompts
+            function targetCard(c, attr, cls) {
+                return `<button type="button" ${attr}="${c.id}" class="${cls} target-card player-card mono-card">
+                    <span class="mono-text-secondary">${c.number} 號</span>
+                    ${renderPortraitSvg(true)}
+                    <span class="target-name">${escapeHtml(c.name)}${c.id === state.myId ? ' (你)' : ''}</span>
+                </button>`;
+            }
+
+            function promptTargetSelection(title, hint, candidates, epoch, allowSkip = false) {
+                return new Promise(resolve => {
+                    const panelTitle = document.getElementById('action-title');
+                    const panelHint = document.getElementById('action-hint');
+                    const content = document.getElementById('action-content');
+                    panelTitle.textContent = title;
+                    panelHint.textContent = hint;
+
+                    if (!candidates || candidates.length === 0) {
+                        content.innerHTML = '<p class="text-xs mono-text-secondary">無可選目標，自動跳過。</p>';
+                        resolve(null);
+                        return;
+                    }
+
+                    let selectedId = null;
+                    content.innerHTML = `
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            ${candidates.map(c => `
+                                ${targetCard(c, 'data-pick-id', 'pick-btn')}
+                            `).join('')}
+                        </div>
+                        <div class="flex items-center gap-2 pt-2">
+                            <button id="btn-confirm-pick" type="button" class="mono-btn-primary px-5 py-2.5 rounded-xl text-xs font-medium" disabled>確認選擇</button>
+                            ${allowSkip ? '<button id="btn-skip-pick" type="button" class="mono-btn-ghost px-4 py-2.5 rounded-xl text-xs">跳過</button>' : ''}
+                        </div>
+                    `;
+
+                    const confirmBtn = document.getElementById('btn-confirm-pick');
+                    content.querySelectorAll('.pick-btn').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            if (epoch !== gameEpoch) return;
+                            selectedId = Number(btn.dataset.pickId);
+                            content.querySelectorAll('.pick-btn').forEach(b => b.classList.remove('selected'));
+                            btn.classList.add('selected');
+                            confirmBtn.disabled = false;
+                        });
+                    });
+
+                    confirmBtn.addEventListener('click', () => {
+                        hideBar();
+                        if (epoch !== gameEpoch) return resolve(null);
+                        content.innerHTML = '<p class="text-xs mono-text-secondary">已提交行動，請靜待其他玩家...</p>';
+                        resolve(selectedId);
+                    });
+
+                    const skipBtn = document.getElementById('btn-skip-pick');
+                    if (skipBtn) {
+                        skipBtn.addEventListener('click', () => confirmBar('確認跳過', () => {
+                            if (epoch !== gameEpoch) return resolve(null);
+                            content.innerHTML = '<p class="text-xs mono-text-secondary">已跳過本回合行動。</p>';
+                            resolve(null);
+                        }));
+                    }
+                });
+            }
+
+            function promptWitchAction(victimName, canHeal, canPoison, candidates, epoch) {
+                return new Promise(resolve => {
+                    document.getElementById('action-title').textContent = '女巫行動';
+                    document.getElementById('action-hint').textContent = '解藥與毒藥各限用一次';
+                    const content = document.getElementById('action-content');
+
+                    const info = victimName
+                        ? `今晚被襲擊的是 <b>${escapeHtml(victimName)}</b>。`
+                        : '今晚無人被襲擊。';
+
+                    content.innerHTML = `
+                        <p class="text-xs leading-relaxed">${info}</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="witch-heal" type="button" class="mono-btn-primary px-4 py-2 rounded-xl text-xs" ${(!canHeal || !victimName) ? 'disabled' : ''}>使用解藥救人</button>
+                            <button id="witch-skip" type="button" class="mono-btn-ghost px-4 py-2 rounded-xl text-xs">不使用藥水</button>
+                        </div>
+                        ${canPoison && candidates.length > 0 ? `
+                            <div class="pt-2 space-y-2">
+                                <div class="text-xs mono-text-secondary">或選擇毒殺目標：</div>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    ${candidates.map(c => `
+                                        ${targetCard(c, 'data-poison-id', 'poison-btn')}
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    `;
+
+                    const choose = (btn, label, msg, result) => btn.addEventListener('click', () => {
+                        content.querySelectorAll('button').forEach(x => x.classList.toggle('selected', x === btn));
+                        confirmBar(label, () => {
+                            if (epoch !== gameEpoch) return;
+                            content.innerHTML = `<p class="text-xs mono-text-secondary">${msg}</p>`;
+                            resolve(result);
+                        }, () => btn.classList.remove('selected'));
+                    });
+                    choose(document.getElementById('witch-heal'), '確認使用解藥', '已使用解藥。', { heal: true, poisonTarget: null });
+                    choose(document.getElementById('witch-skip'), '確認不用藥', '已跳過用藥。', { heal: false, poisonTarget: null });
+                    content.querySelectorAll('.poison-btn').forEach(btn => choose(btn, '確認毒殺', '已使用毒藥。', { heal: false, poisonTarget: Number(btn.dataset.poisonId) }));
+                });
+            }
+
+            // Villager Night Watch: Story Choice + 3x3 Sequence Memory
+            function promptVillagerMemory(day, epoch) {
+                return new Promise(resolve => {
+                    const scenario = PATROL_SCENARIOS[(day - 1) % PATROL_SCENARIOS.length];
+                    const seqLen = day <= 1 ? 3 : 4;
+                    const content = document.getElementById('action-content');
+                    document.getElementById('action-title').textContent = '夜間守望 · 暗夜抉擇';
+                    document.getElementById('action-hint').textContent = '同步守望節奏，防範場外破綻';
+
+                    let chosen = scenario.choices[0];
+                    let cancelled = false;
+                    let activeTimers = [];
+
+                    const clearTimers = () => {
+                        activeTimers.forEach(t => clearTimeout(t));
+                        activeTimers = [];
+                    };
+
+                    const finish = payload => {
+                        if (cancelled) return;
+                        cancelled = true;
+                        clearTimers();
+                        resolve(payload);
+                    };
+
+                    content.innerHTML = `
+                        <div class="patrol-intro p-3.5 rounded-xl border mono-border space-y-3" style="background: var(--bg-subtle);">
+                            <div class="text-xs mono-text-secondary">第 ${day} 夜情境，選一個行動</div>
+                            <p class="text-sm leading-relaxed">${escapeHtml(scenario.prompt)}</p>
+                            <div class="choice-grid grid grid-cols-2 gap-2">
+                                ${scenario.choices.map((ch, idx) => `
+                                    <button type="button" data-choice-idx="${idx}" class="story-choice mono-btn-ghost p-3 rounded-xl text-sm flex flex-col items-center justify-center gap-1" style="min-height: 92px;">
+                                        ${lineIcon(ch.id, 30)}${escapeHtml(ch.label)}
+                                    </button>
+                                `).join('')}
+                            </div>
+                            <div class="flex items-center justify-between pt-1">
+                                <button id="btn-start-seq" disabled type="button" class="mono-btn-primary px-5 py-2.5 rounded-xl text-xs font-medium">確認抉擇，開始記憶</button>
+                                <button id="btn-skip-patrol" type="button" class="mono-btn-ghost px-4 py-2.5 rounded-xl text-xs">跳過守望</button>
+                            </div>
+                        </div>
+                    `;
+
+                    content.querySelectorAll('.story-choice').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            const idx = Number(btn.dataset.choiceIdx);
+                            chosen = scenario.choices[idx] || scenario.choices[0];
+                            content.querySelectorAll('.story-choice').forEach(b => b.classList.remove('selected'));
+                            btn.classList.add('selected');
+                            document.getElementById('btn-start-seq').disabled = false;
+                        });
+                    });
+
+                    document.getElementById('btn-skip-patrol').addEventListener('click', () => confirmBar('確認跳過守望', () => {
+                        if (epoch !== gameEpoch) return;
+                        content.innerHTML = '<p class="text-xs mono-text-secondary">已完成今晚的夜間守望（已跳過），請靜待天亮。</p>';
+                        finish({
+                            skipped: true,
+                            completed: false,
+                            seqLen,
+                            choiceId: chosen.id,
+                            narrative: '我選擇留在屋內靜候天明，未進行額外巡邏'
+                        });
+                    }));
+
+                    document.getElementById('btn-start-seq').addEventListener('click', () => {
+                        if (epoch !== gameEpoch || cancelled) return;
+                        hideBar();
+
+                        const sequence = [];
+                        for (let i = 0; i < seqLen; i++) {
+                            sequence.push(Math.floor(Math.random() * 9));
+                        }
+                        let stepIndex = 0;
+                        let isReplaying = true;
+
+                        content.innerHTML = `
+                            <div class="space-y-3 text-center">
+                                <div id="seq-status" class="text-xs mono-text-secondary">正在播放光點序列（共 ${seqLen} 格）...</div>
+                                <div class="patrol-grid">
+                                    ${Array.from({ length: 9 }, (_, i) => `<button type="button" data-node="${i}" class="patrol-node" disabled></button>`).join('')}
+                                </div>
+                                <div class="flex justify-center gap-2 pt-1">
+                                    <button id="btn-replay-seq" type="button" class="mono-btn-ghost px-3 py-1.5 rounded-lg text-xs">重播序列</button>
+                                    <button id="btn-skip-seq" type="button" class="mono-btn-ghost px-3 py-1.5 rounded-lg text-xs">跳過</button>
+                                </div>
+                            </div>
+                        `;
+
+                        const nodes = Array.from(content.querySelectorAll('.patrol-node'));
+                        const statusEl = document.getElementById('seq-status');
+
+                        const playSequence = () => {
+                            if (epoch !== gameEpoch || cancelled) return;
+                            clearTimers();
+                            isReplaying = true;
+                            stepIndex = 0;
+                            nodes.forEach(n => {
+                                n.disabled = true;
+                                n.classList.remove('is-target', 'is-ok');
+                            });
+                            statusEl.textContent = `觀察光點順序（${seqLen} 格）...`;
+
+                            sequence.forEach((nodeIdx, i) => {
+                                const tOn = setTimeout(() => {
+                                    if (epoch !== gameEpoch || cancelled) return;
+                                    nodes[nodeIdx].classList.add('is-target');
+                                }, i * 540 + 180);
+
+                                const tOff = setTimeout(() => {
+                                    if (epoch !== gameEpoch || cancelled) return;
+                                    nodes[nodeIdx].classList.remove('is-target');
+                                    if (i === sequence.length - 1) {
+                                        isReplaying = false;
+                                        nodes.forEach(n => (n.disabled = false));
+                                        statusEl.textContent = `請依序點擊還原（0 / ${seqLen}）`;
+                                    }
+                                }, i * 540 + 480);
+
+                                activeTimers.push(tOn, tOff);
+                            });
+                        };
+
+                        nodes.forEach(node => {
+                            node.addEventListener('click', () => {
+                                if (isReplaying || epoch !== gameEpoch || cancelled) return;
+                                const idx = Number(node.dataset.node);
+                                if (idx === sequence[stepIndex]) {
+                                    node.classList.add('is-ok');
+                                    stepIndex += 1;
+                                    statusEl.textContent = `進度：${stepIndex} / ${seqLen}`;
+                                    document.getElementById('btn-replay-seq').disabled = true;
+                                    if (stepIndex >= seqLen) {
+                                        content.innerHTML = '<p class="text-xs mono-text-secondary text-center">已完成今晚的夜間守望，請靜待天亮。</p>';
+                                        finish({
+                                            skipped: false,
+                                            completed: true,
+                                            seqLen,
+                                            choiceId: chosen.id,
+                                            narrative: `${chosen.narrative}，並順利完成 ${seqLen} 格守望序列`
+                                        });
+                                    }
+                                } else {
+                                    content.innerHTML = '<p class="text-xs mono-text-secondary text-center">順序錯了，守望失敗。天亮後只記得片段。</p>';
+                                    finish({ skipped: false, completed: false, seqLen, choiceId: chosen.id, narrative: '' });
+                                }
+                            });
+                        });
+
+                        document.getElementById('btn-replay-seq').addEventListener('click', playSequence);
+                        document.getElementById('btn-skip-seq').addEventListener('click', () => confirmBar('確認跳過守望', () => {
+                        if (epoch !== gameEpoch) return;
+                            content.innerHTML = '<p class="text-xs mono-text-secondary text-center">已跳過守望校準，請靜待天亮。</p>';
+                            finish({
+                                skipped: true,
+                                completed: false,
+                                seqLen,
+                                choiceId: chosen.id,
+                                narrative: `${chosen.narrative}，但未完成記憶校準`
+                            });
+                        }));
+
+                        playSequence();
+                    });
+                });
+            }
+
+
+            // 夜間遭遇：full = 完整記憶，frag = 片段
+            const ENCOUNTERS = [
+                { full: '看見一盞沒點亮的燈籠，晃向 {p} 那一帶', frag: '一盞燈籠……一個人影' },
+                { full: '聽見井邊有水聲，濕腳印朝 {p} 的方向延伸', frag: '水聲……濕掉的地面' },
+                { full: '聽到 {p} 附近有扇門開了又關', frag: '木門吱呀一聲' },
+                { full: '遇到打更老人，他含糊說 {p} 那邊好像有動靜', frag: '打更聲……含糊的低語' },
+                { full: '看到一隻黑貓從 {p} 那排屋頂竄下', frag: '貓叫……碎裂聲' }
+            ];
+
+            function seatRange(n) {
+                const start = Math.max(1, Math.min(n - Math.floor(Math.random() * 3), state.players.length - 2));
+                return `${start}～${start + 2} 號`;
+            }
+
+            function makeStory(player, res) {
+                const others = state.players.filter(p => p.alive && p.id !== player.id);
+                const wolves = others.filter(p => p.role === 'werewolf');
+                const pool = wolves.length && Math.random() < 0.3 ? wolves : others;
+                const who = pool[Math.floor(Math.random() * pool.length)];
+                const e = ENCOUNTERS[Math.floor(Math.random() * ENCOUNTERS.length)];
+                const narrative = res.completed
+                    ? `${res.narrative}。途中我${e.full.replace('{p}', seatRange(who.number))}`
+                    : `我的記憶只剩片段：「……${e.frag}……」是誰、在哪裡，全都想不起來`;
+                return { ...res, narrative };
+            }
+
+            function hideBar() { document.getElementById('confirm-bar').classList.add('hidden'); }
+
+            function confirmBar(label, onYes, onNo) {
+                document.getElementById('confirm-yes').textContent = label;
+                document.getElementById('confirm-yes').onclick = () => { hideBar(); onYes(); };
+                document.getElementById('confirm-no').onclick = () => { hideBar(); onNo?.(); };
+                document.getElementById('confirm-bar').classList.remove('hidden');
+            }
+
+            // 抽角色：點字卡翻面
+            function drawRole(roleKey) {
+                return new Promise(resolve => {
+                    const box = document.getElementById('draw-modal');
+                    const r = ROLES[roleKey] || ROLES.villager;
+                    box.innerHTML = `
+                        <div class="max-w-xs mx-auto text-center py-8 space-y-5">
+                            <h2 class="text-2xl font-bold">你的角色</h2>
+                            <button id="flip-card" type="button" class="flip-card" aria-label="翻開角色牌">
+                                <span class="flip-inner">
+                                    <span class="flip-face mono-card"><span>${lineIcon('moon', 64)}</span><span class="text-sm">點一下翻牌</span></span>
+                                    <span class="flip-face flip-back mono-card" aria-live="polite"></span>
+                                </span>
+                            </button>
+                            <button id="btn-draw-done" type="button" class="mono-btn-primary w-full py-3.5 rounded-xl text-sm font-semibold invisible">確認身份</button>
+                        </div>`;
+                    box.classList.remove('hidden');
+                    const card = document.getElementById('flip-card');
+                    const done = document.getElementById('btn-draw-done');
+                    card.addEventListener('click', () => {
+                        if (card.classList.contains('flipped')) return;
+                        card.querySelector('.flip-back').innerHTML = `${renderRoleIconSvg(r.key, 'w-16 h-16')}<span class="text-3xl font-bold">${r.name}</span><span class="text-sm leading-relaxed">${r.desc}</span>`;
+                        card.classList.add('flipped');
+                        done.classList.remove('invisible');
+                    });
+                    done.addEventListener('click', () => {
+                        box.classList.add('hidden');
+                        resolve();
+                    });
+                });
+            }
+
+            let dawnRead = Promise.resolve();
+            const diaryAcks = new Map(); // peerId -> resolve
+
+            function hideDawn() { document.getElementById('dawn-modal').classList.replace('flex', 'hidden'); }
+
+            function showDawnDiary(html) {
+                return new Promise(resolve => {
+                    const modal = document.getElementById('dawn-modal');
+                    document.getElementById('dawn-text').innerHTML = html;
+                    modal.classList.replace('hidden', 'flex');
+                    document.getElementById('btn-dawn-ok').onclick = () => { hideDawn(); document.getElementById('btn-show-diary').classList.remove('has-new'); resolve(); };
+                });
+            }
+
+            // 白天對話與卡片投票
+            let voteHandler = null;
+            let chatHandler = null;
+            let suspicion = {};
+            let votePick = null;
+            const played = new Map();
+            function fx(key, cls, delay = 0) {
+                if (!played.has(key)) played.set(key, performance.now());
+                const t = performance.now() - played.get(key);
+                return t < delay + 900 ? `${cls}" style="animation-delay:${Math.round(delay - t)}ms` : '';
+            }
+            let speeches = {}; // 當天發言，每人一次
+            const remoteVotes = new Map();
+
+            function bump(id, v) { suspicion[id] = (suspicion[id] || 0) + v; }
+
+            function say(speaker, text) {
+                if (speeches[speaker.id]) return;
+                speeches[speaker.id] = text;
+                renderPlayersGrid();
+                broadcastState({ type: 'speech', id: speaker.id, text });
+                hostLog(`<b>${speaker.number} 號</b>：${escapeHtml(text)}`);
+            }
+
+            function judgeSpeech(speaker, raw) {
+                if (state.phase !== 'day' || !speaker || !speaker.alive || speeches[speaker.id]) return;
+                const text = String(raw || '').trim().slice(0, 80);
+                if (!text) return;
+                say(speaker, text);
+                const cn = ['十六', '十五', '十四', '十三', '十二', '十一', '十', '九', '八', '七', '六', '五', '四', '三', '二', '一'];
+                let t = text;
+                cn.forEach((c, i) => { t = t.split(c + '號').join((16 - i) + '號'); });
+                const m = t.match(/(\d+)\s*號/);
+                const target = m && state.players.find(p => p.number === Number(m[1]) && p.alive && p.id !== speaker.id);
+                const bots = state.players.filter(p => p.alive && p.isBot && !speeches[p.id]);
+                const bot = target && target.isBot && !speeches[target.id] ? target : bots[Math.floor(Math.random() * bots.length)];
+                let reply;
+                if (target && /(不是狼|不像狼|好人|金水|相信|清白|保)/.test(t) && !/不是好人|不相信/.test(t)) {
+                    bump(target.id, -1.5);
+                    reply = bot === target ? '謝謝你相信我，我會繼續找狼。' : `你這麼保 ${target.number} 號，我先記下了。`;
+                } else if (target && /(狼|懷疑|可疑|投|查殺|不是好人|不相信|看到|撞見)/.test(t)) {
+                    bump(target.id, /查殺|看到|撞見/.test(t) ? 2 : 1.2);
+                    reply = bot === target ? '我不是狼！你有什麼證據？' : `${target.number} 號要不要解釋一下？`;
+                } else if (/我是預言家/.test(t)) {
+                    bump(speaker.id, -0.5);
+                    reply = '那你查了誰？請報出號碼和結果。';
+                } else if (/(我是好人|不是狼|相信我|我是平民)/.test(t)) {
+                    bump(speaker.id, -0.4);
+                    reply = '光說自己是好人不夠，你懷疑誰？';
+                } else if (/(誰|為什麼|嗎|\?|？)/.test(t)) {
+                    const top = topSuspect(bot);
+                    reply = top ? `目前我比較在意 ${top.number} 號。` : '我還看不出來。';
+                } else {
+                    bump(speaker.id, 0.2);
+                    reply = '聽起來有點模糊，請指出幾號、為什麼。';
+                }
+                if (bot && bot.id !== speaker.id) say(bot, reply);
+            }
+
+            function topSuspect(voter) {
+                const list = state.players.filter(p => p.alive && (!voter || (p.id !== voter.id && !(voter.role === 'werewolf' && p.role === 'werewolf'))));
+                const score = p => (suspicion[p.id] || 0) + Math.random() * 0.8;
+                return list.map(p => [p, score(p)]).sort((a, b) => b[1] - a[1])[0]?.[0];
+            }
+
+            // 回傳目標 id；點自己的卡片代表棄票（null）
+            function promptCardVote(epoch, onSpeak) {
+                return new Promise(resolve => {
+                    const content = document.getElementById('action-content');
+                    document.getElementById('action-title').textContent = '白天討論與投票';
+                    document.getElementById('action-hint').textContent = '點玩家卡片後按確認，點自己為棄票';
+                    const others = state.players.filter(p => p.alive && p.id !== state.myId);
+                    const sus = [...others].sort((a, b) => (suspicion[b.id] || 0) - (suspicion[a.id] || 0))[0];
+                    const quick = ['我是好人', '你們覺得誰是狼？', '我是預言家'];
+                    if (sus) quick.push(`我懷疑 ${sus.number} 號是狼`, `${sus.number} 號是好人`);
+                    content.innerHTML = `
+                        <div class="flex flex-wrap gap-2">${quick.map(q => `<button type="button" class="quick-say mono-btn-ghost px-3 py-2 rounded-full text-xs">${q}</button>`).join('')}</div>
+                        <div id="chat-row" class="flex gap-2"><input id="chat-input" type="text" maxlength="80" enterkeyhint="send" placeholder="例：我懷疑 3 號" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border mono-border text-base sm:text-sm bg-transparent"><button id="chat-send" type="button" class="mono-btn-primary px-4 rounded-xl text-sm shrink-0">確認送出</button></div><p class="text-xs mono-text-secondary">每天發言一次，點玩家卡片投票。</p>`;
+                    const input = document.getElementById('chat-input');
+                    let spoken = false;
+                    const speak = text => {
+                        if (spoken || epoch !== gameEpoch || !text.trim()) return;
+                        spoken = true;
+                        content.innerHTML = '<p class="text-xs mono-text-secondary">今天已發言。請點玩家卡片投票，點自己為棄票。</p>';
+                        onSpeak(text.trim());
+                    };
+                    content.querySelectorAll('.quick-say').forEach(b => b.addEventListener('click', () => { input.value = b.textContent; }));
+                    document.getElementById('chat-send').addEventListener('click', () => speak(input.value));
+                    input.addEventListener('keydown', e => {
+                        if (e.key === 'Enter' && !e.isComposing) speak(input.value);
+                    });
+                    voteHandler = id => {
+                        if (epoch !== gameEpoch) return;
+                        const p = state.players[id];
+                        if (!p || !p.alive) return;
+                        votePick = id;
+                        renderPlayersGrid();
+                        confirmBar(id === state.myId ? '確認棄票' : `確認投給 ${p.number} 號`, () => {
+                            if (epoch !== gameEpoch) return;
+                            voteHandler = null;
+                            votePick = null;
+                            content.innerHTML = `<p class="text-xs mono-text-secondary">${id === state.myId ? '你選擇棄票。' : `你投給了 ${p.number} 號。`}</p>`;
+                            renderPlayersGrid();
+                            resolve(id === state.myId ? null : id);
+                        }, () => { votePick = null; renderPlayersGrid(); });
+                    };
+                    renderPlayersGrid();
+                });
+            }
+
+            async function runDayVote(epoch) {
+                const alive = state.players.filter(p => p.alive);
+                alive.filter(p => p.isBot).slice(0, 3).forEach(b => {
+                    const t = topSuspect(b);
+                    if (!t) return;
+                    bump(t.id, 0.4);
+                    say(b, `我覺得 ${t.number} 號有點可疑。`);
+                });
+                const ballots = alive.filter(p => !p.isBot).map(async p => {
+                    let pick;
+                    if (p.isHost) {
+                        pick = await promptCardVote(epoch, text => judgeSpeech(p, text));
+                    } else {
+                        sendToPlayer(p, { type: 'request_vote' });
+                        pick = await new Promise(res => {
+                            remoteVotes.set(p.peerId, res);
+                            setTimeout(() => res(null), 60000);
+                        });
+                    }
+                    return [p, pick];
+                });
+                const votes = await Promise.all(ballots);
+                if (epoch !== gameEpoch) return null;
+                alive.filter(p => p.isBot).forEach(b => votes.push([b, topSuspect(b)?.id ?? null]));
+                const tally = {};
+                votes.forEach(([v, id]) => {
+                    const t = state.players[id];
+                    if (id === null || !t || !t.alive) return;
+                    tally[id] = (tally[id] || 0) + 1;
+                });
+                const rank = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+                hostLog('票數：' + (rank.map(([id, n]) => `${state.players[id].number} 號 ${n} 票`).join('、') || '全數棄票'));
+                if (!rank.length || (rank[1] && rank[1][1] === rank[0][1])) return null;
+                return Number(rank[0][0]);
+            }
+
+            // Host Game Engine
+            function buildPlayers() {
+                const nickname = escapeHtml((document.getElementById('input-nickname').value || '玩家一').trim());
+                const pool = [];
+                Object.entries(roleConfig).forEach(([role, count]) => {
+                    for (let i = 0; i < count; i++) pool.push(role);
+                });
+
+                // Shuffle roles
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [pool[i], pool[j]] = [pool[j], pool[i]];
+                }
+
+                const players = [];
+                for (let i = 0; i < pool.length; i++) {
+                    const isHost = i === 0;
+                    const peerEntry = !isHost ? clientConns[i - 1] : null;
+                    players.push({
+                        id: i,
+                        number: i + 1,
+                        name: isHost ? nickname : (peerEntry ? peerEntry.name : `AI-${i + 1}`),
+                        role: pool[i],
+                        alive: true,
+                        isBot: !isHost && !peerEntry,
+                        isHost,
+                        peerId: peerEntry ? peerEntry.peerId : null,
+                        speaking: false
+                    });
+                }
+                return players;
+            }
+
+            async function startHostGame() {
+                const total = Object.values(roleConfig).reduce((a, b) => a + b, 0);
+                const wolves = roleConfig.werewolf || 0;
+                if (total < 4 || total > 16 || wolves <= 0 || wolves >= total - wolves) {
+                    showToast('請先調整為 4～16 人且陣營平衡的配置');
+                    return;
+                }
+
+                bumpEpoch();
+                const epoch = gameEpoch;
+
+                state.players = buildPlayers();
+                state.myId = 0;
+                state.day = 0;
+                state.witchPotions = { heal: true, poison: true };
+                state.lastGuardTarget = null;
+                state.myDiaryHistory = [];
+
+                showScreen('game');
+                document.getElementById('gameover-card').classList.add('hidden');
+                document.getElementById('night-diary-card').classList.add('hidden');
+                document.getElementById('game-log').innerHTML = '';
+                updateRoleBadge();
+                renderPlayersGrid();
+                addLog('對局開始，首夜即將降臨。');
+
+                // Notify remote clients with their individual role
+                state.players.forEach(p => {
+                    if (!p.isHost && p.peerId) {
+                        const sanitized = state.players.map(sp => ({
+                            id: sp.id,
+                            number: sp.number,
+                            name: sp.name,
+                            alive: sp.alive,
+                            isBot: sp.isBot,
+                            role: sp.id === p.id ? sp.role : null
+                        }));
+                        sendToPlayer(p, { type: 'game_start', myId: p.id, players: sanitized });
+                    }
+                });
+
+                const waits = state.players.filter(p => p.peerId).map(p => new Promise(res => {
+                    remoteVotes.set(p.peerId, res);
+                    setTimeout(res, 30000);
+                }));
+                waits.push(drawRole(state.players[0].role));
+                await Promise.all(waits);
+                if (epoch !== gameEpoch) return;
+
+                played.clear();
+                await runGameLoop(epoch);
+            }
+
+            function syncPublicState(title, subtitle) {
+                const publicPlayers = state.players.map(p => ({
+                    id: p.id,
+                    number: p.number,
+                    name: p.name,
+                    alive: p.alive,
+                    isBot: p.isBot,
+                    role: state.phase === 'gameover' ? p.role : null
+                }));
+                broadcastState({
+                    type: 'state_sync',
+                    phase: state.phase,
+                    day: state.day,
+                    title,
+                    subtitle,
+                    players: publicPlayers
+                });
+            }
+
+            function hostLog(text) {
+                addLog(text);
+                broadcastState({ type: 'log', text });
+            }
+
+            function checkWinner() {
+                const aliveWolves = state.players.filter(p => p.alive && p.role === 'werewolf').length;
+                const aliveGoods = state.players.filter(p => p.alive && p.role !== 'werewolf').length;
+                if (aliveWolves === 0) return { winner: 'good', reason: '所有狼人已被淘汰，好人陣營獲勝。' };
+                if (aliveWolves >= aliveGoods) return { winner: 'wolf', reason: '狼人數量已追平或超越好人，狼人陣營獲勝。' };
+                return null;
+            }
+
+            function generatePersonalNightDiary(player, deaths, savedByGuard, savedByWitch) {
+                const nd = state.nightData || {};
+                const d = state.day;
+
+                if (player.role === 'werewolf') {
+                    const mates = state.players.filter(p => p.role === 'werewolf' && p.id !== player.id && p.alive);
+                    const mateText = mates.length > 0 ? `與同伴（${mates.map(m => `${m.number}號`).join('、')}）` : '獨自一人';
+                    if (nd.wolfTarget === null || nd.wolfTarget === undefined) {
+                        return `第 ${d} 夜，我${mateText}潛伏在暗影中，最後決定按兵不動，靜靜觀察村莊的變化。`;
+                    }
+                    const target = state.players[nd.wolfTarget];
+                    const died = deaths.some(x => x.id === nd.wolfTarget);
+                    return died
+                        ? `第 ${d} 夜，我${mateText}無聲逼近 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 的屋舍，行動順利得手。`
+                        : `第 ${d} 夜，我${mateText}鎖定了 <b>${target.number} 號 (${escapeHtml(target.name)})</b>，但天亮時目標竟毫髮無傷……`;
+                }
+
+                if (player.role === 'seer') {
+                    if (nd.seerTarget !== null && nd.seerTarget !== undefined) {
+                        const target = state.players[nd.seerTarget];
+                        const resText = nd.seerResult === 'wolf' ? '湧動著危險的狼人紅光（查殺）' : '散發著澄澈的好人氣息（金水）';
+                        const extra = (savedByGuard || savedByWitch) ? ' 深夜門外曾傳來異響，所幸平安撐到天亮。' : '';
+                        return `第 ${d} 夜，我在水晶球前凝視 <b>${target.number} 號 (${escapeHtml(target.name)})</b>，看見他周身${resText}。${extra}`;
+                    }
+                    return `第 ${d} 夜，霧氣遮蔽了水晶球，我沒能獲得新的查驗線索。`;
+                }
+
+                if (player.role === 'witch') {
+                    const parts = [`第 ${d} 夜，我守在藥櫃前盤算著剩餘的瓶身。`];
+                    if (nd.witchHealed && nd.wolfTarget !== null) {
+                        const target = state.players[nd.wolfTarget];
+                        parts.push(`我傾出解藥，將倒在血泊中的 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 拉回人間。`);
+                    }
+                    if (nd.witchPoisonTarget !== null && nd.witchPoisonTarget !== undefined) {
+                        const target = state.players[nd.witchPoisonTarget];
+                        parts.push(`我滴下毒藥，讓 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 在寂靜中倒下。`);
+                    }
+                    if (!nd.witchHealed && (nd.witchPoisonTarget === null || nd.witchPoisonTarget === undefined)) {
+                        parts.push('今晚藥水未動，我靜聽著窗外風聲。');
+                    }
+                    return parts.join('');
+                }
+
+                if (player.role === 'guard') {
+                    if (nd.guardTarget !== null && nd.guardTarget !== undefined) {
+                        const target = state.players[nd.guardTarget];
+                        const hit = nd.wolfTarget === nd.guardTarget;
+                        return hit
+                            ? `第 ${d} 夜，我替 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 擋下了迎面而來的利爪！`
+                            : `第 ${d} 夜，我守在 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 門前，整夜平安無事。`;
+                    }
+                    return `第 ${d} 夜，我選擇收起盾牌，在暗處休整。`;
+                }
+
+                if (player.role === 'hunter') {
+                    const wasAttacked = nd.wolfTarget === player.id;
+                    const died = deaths.some(x => x.id === player.id);
+                    if (wasAttacked && !died) {
+                        return `第 ${d} 夜，槍口曾對準我的木門，但暗處的守護讓我安然迎來晨曦。`;
+                    }
+                    return `第 ${d} 夜，我擦拭著獵槍並巡視四周，隨時準備在倒下前扣動扳機。`;
+                }
+
+                // Villager
+                const story = (nd.villagerStories && nd.villagerStories[player.id]) || null;
+                const base = story && story.narrative
+                    ? `第 ${d} 夜，${escapeHtml(story.narrative)}。`
+                    : `第 ${d} 夜，我在門窗之間來回確認，靜靜等待黎明到來。`;
+                const wasAttacked = nd.wolfTarget === player.id;
+                const died = deaths.some(x => x.id === player.id);
+                if (wasAttacked && !died && story && story.completed) {
+                    return `${base} 恍惚間似乎有人替我擋下了致命一擊，天亮時我竟奇蹟般活了下來。`;
+                }
+                return base;
+            }
+
+            async function runGameLoop(epoch) {
+                while (epoch === gameEpoch) {
+                    state.day += 1;
+                    speeches = {};
+                    state.phase = 'night';
+                    setTheme('night');
+
+                    state.nightData = {
+                        wolfTarget: null,
+                        guardTarget: null,
+                        seerTarget: null,
+                        seerResult: null,
+                        witchHealed: false,
+                        witchPoisonTarget: null,
+                        villagerStories: {}
+                    };
+
+                    const title = `第 ${state.day} 夜 · 黑夜降臨`;
+                    const subtitle = '各角色與守望者同步行動中';
+                    updateStatusBanner(title, subtitle, true);
+                    renderPlayersGrid();
+                    syncPublicState(title, subtitle);
+
+                    // 1. Guard
+                    const aliveGuards = state.players.filter(p => p.alive && p.role === 'guard');
+                    if (aliveGuards.length > 0) {
+                        const candidates = state.players.filter(p => p.alive && p.id !== state.lastGuardTarget);
+                        const guard = aliveGuards[0];
+                        let pick = null;
+                        if (guard.isHost) {
+                            pick = await promptTargetSelection('守衛守護', '不可連續兩晚守護同一人', candidates, epoch, true);
+                        } else if (guard.isBot) {
+                            pick = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)].id : null;
+                        } else {
+                            sendToPlayer(guard, { type: 'request_target', title: '守衛守護', hint: '不可連續兩晚守護同一人', candidates });
+                            pick = await waitForRemoteAction(25000, null);
+                        }
+                        if (epoch !== gameEpoch) return;
+                        state.nightData.guardTarget = pick;
+                        state.lastGuardTarget = pick;
+                    }
+
+                    // 2. Werewolves
+                    const aliveWolves = state.players.filter(p => p.alive && p.role === 'werewolf');
+                    const wolfCandidates = state.players.filter(p => p.alive && p.role !== 'werewolf');
+                    let wolfTarget = null;
+                    const humanHostWolf = aliveWolves.find(w => w.isHost);
+                    if (humanHostWolf) {
+                        wolfTarget = await promptTargetSelection('狼人襲擊', '選擇今晚要襲擊的目標', wolfCandidates, epoch, true);
+                    } else {
+                        const remoteWolf = aliveWolves.find(w => !w.isBot && w.peerId);
+                        if (remoteWolf) {
+                            sendToPlayer(remoteWolf, { type: 'request_target', title: '狼人襲擊', hint: '選擇今晚要襲擊的目標', candidates: wolfCandidates });
+                            wolfTarget = await waitForRemoteAction(25000, null);
+                        } else if (wolfCandidates.length > 0) {
+                            wolfTarget = wolfCandidates[Math.floor(Math.random() * wolfCandidates.length)].id;
+                        }
+                    }
+                    if (epoch !== gameEpoch) return;
+                    state.nightData.wolfTarget = wolfTarget;
+
+                    // 3. Seer
+                    const aliveSeers = state.players.filter(p => p.alive && p.role === 'seer');
+                    if (aliveSeers.length > 0) {
+                        const seer = aliveSeers[0];
+                        const candidates = state.players.filter(p => p.alive && p.id !== seer.id);
+                        let pick = null;
+                        if (seer.isHost) {
+                            pick = await promptTargetSelection('預言家查驗', '選擇一名玩家查看陣營', candidates, epoch, true);
+                        } else if (seer.isBot) {
+                            pick = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)].id : null;
+                        } else {
+                            sendToPlayer(seer, { type: 'request_target', title: '預言家查驗', hint: '選擇一名玩家查看陣營', candidates });
+                            pick = await waitForRemoteAction(25000, null);
+                        }
+                        if (epoch !== gameEpoch) return;
+                        if (pick !== null && state.players[pick]) {
+                            state.nightData.seerTarget = pick;
+                            state.nightData.seerResult = state.players[pick].role === 'werewolf' ? 'wolf' : 'good';
+                        }
+                    }
+
+                    // 4. Witch
+                    const aliveWitches = state.players.filter(p => p.alive && p.role === 'witch');
+                    if (aliveWitches.length > 0) {
+                        const witch = aliveWitches[0];
+                        const victim = wolfTarget !== null ? state.players[wolfTarget] : null;
+                        const poisonCandidates = state.players.filter(p => p.alive && p.id !== witch.id);
+                        let wRes = { heal: false, poisonTarget: null };
+                        if (witch.isHost) {
+                            wRes = await promptWitchAction(
+                                victim ? `${victim.number} 號 ${victim.name}` : '',
+                                state.witchPotions.heal,
+                                state.witchPotions.poison,
+                                poisonCandidates,
+                                epoch
+                            );
+                        } else if (!witch.isBot && witch.peerId) {
+                            sendToPlayer(witch, {
+                                type: 'request_witch',
+                                victimName: victim ? `${victim.number} 號 ${victim.name}` : '',
+                                canHeal: state.witchPotions.heal,
+                                canPoison: state.witchPotions.poison,
+                                candidates: poisonCandidates
+                            });
+                            wRes = await waitForRemoteAction(25000, { heal: false, poisonTarget: null });
+                        }
+                        if (epoch !== gameEpoch) return;
+                        if (wRes && wRes.heal && state.witchPotions.heal && victim) {
+                            state.witchPotions.heal = false;
+                            state.nightData.witchHealed = true;
+                        }
+                        if (wRes && wRes.poisonTarget !== null && wRes.poisonTarget !== undefined && state.witchPotions.poison) {
+                            state.witchPotions.poison = false;
+                            state.nightData.witchPoisonTarget = wRes.poisonTarget;
+                        }
+                    }
+
+                    // 5. Villager Night Watch (Story + 3x3 Sequence Memory)
+                    const aliveVillagers = state.players.filter(p => p.alive && p.role === 'villager');
+                    for (const v of aliveVillagers) {
+                        if (epoch !== gameEpoch) return;
+                        let storyRes = null;
+                        if (v.isHost) {
+                            storyRes = await promptVillagerMemory(state.day, epoch);
+                            if (!(await sleep(350, epoch))) return;
+                        } else if (v.isBot) {
+                            const sc = PATROL_SCENARIOS[(state.day - 1) % PATROL_SCENARIOS.length];
+                            storyRes = {
+                                skipped: false,
+                                completed: true,
+                                seqLen: state.day <= 1 ? 3 : 4,
+                                choiceId: sc.choices[0].id,
+                                narrative: sc.choices[0].narrative
+                            };
+                        } else if (v.peerId) {
+                            document.getElementById('action-content').innerHTML = '<p class="text-xs mono-text-secondary text-center">夜間守望同步中...</p>';
+                            sendToPlayer(v, { type: 'request_villager_patrol', day: state.day });
+                            storyRes = await waitForRemoteAction(30000, {
+                                skipped: true,
+                                completed: false,
+                                seqLen: state.day <= 1 ? 3 : 4,
+                                choiceId: 'skip',
+                                narrative: '我在門窗之間來回確認，靜靜等待黎明到來'
+                            });
+                        }
+                        if (storyRes) state.nightData.villagerStories[v.id] = makeStory(v, storyRes);
+                    }
+
+                    // Resolve night deaths
+                    const deaths = [];
+                    const guardHit = wolfTarget !== null && wolfTarget === state.nightData.guardTarget;
+                    const witchSaved = wolfTarget !== null && state.nightData.witchHealed;
+                    const savedByGuard = guardHit && !witchSaved;
+                    const savedByWitch = witchSaved && !guardHit;
+
+                    if (wolfTarget !== null && !guardHit && !witchSaved) {
+                        const victim = state.players[wolfTarget];
+                        if (victim && victim.alive) {
+                            victim.alive = false;
+                            deaths.push({ id: victim.id, cause: 'wolf' });
+                        }
+                    }
+
+                    const poisonId = state.nightData.witchPoisonTarget;
+                    if (poisonId !== null && poisonId !== undefined) {
+                        const pVictim = state.players[poisonId];
+                        if (pVictim && pVictim.alive && !deaths.some(d => d.id === pVictim.id)) {
+                            pVictim.alive = false;
+                            deaths.push({ id: pVictim.id, cause: 'poison' });
+                        }
+                    }
+
+                    // Day transition & personalized night diaries
+                    state.phase = 'day';
+                    setTheme('day');
+                    const dayTitle = `第 ${state.day} 天 · 天亮了`;
+                    const deathText = deaths.length === 0
+                        ? '昨晚是平安夜，無人倒下。'
+                        : `昨晚倒牌：${deaths.map(d => `${state.players[d.id].number} 號 ${state.players[d.id].name}`).join('、')}。`;
+                    updateStatusBanner(dayTitle, deathText, false);
+                    renderPlayersGrid();
+                    syncPublicState(dayTitle, deathText);
+                    hostLog(`<b>${dayTitle}</b> ${escapeHtml(deathText)}`);
+
+                    // Deliver unicast personal night diary strictly after night resolution
+                    const othersRead = clientConns.filter(c => c.conn && c.conn.open)
+                        .map(c => new Promise(res => diaryAcks.set(c.peerId, res)));
+                    state.players.forEach(p => {
+                        const diary = generatePersonalNightDiary(p, deaths, savedByGuard, savedByWitch);
+                        if (p.isHost) {
+                            state.myDiaryHistory.push(diary);
+                            showNightDiaryCard(diary);
+                        } else if (p.peerId) {
+                            sendToPlayer(p, { type: 'night_diary', diary });
+                        }
+                    });
+
+                    await showDawnDiary(state.myDiaryHistory[state.myDiaryHistory.length - 1]);
+                    if (epoch !== gameEpoch) return;
+                    if (othersRead.length) {
+                        document.getElementById('action-title').textContent = '等待確認';
+                        document.getElementById('action-content').innerHTML = '<p class="text-xs mono-text-secondary">等其他玩家看完夜記並按下確認…</p>';
+                        await Promise.all(othersRead);
+                    }
+                    if (epoch !== gameEpoch) return;
+
+                    // Hunter shot on death
+                    for (const d of deaths) {
+                        const deadPlayer = state.players[d.id];
+                        if (deadPlayer && deadPlayer.role === 'hunter' && d.cause !== 'poison') {
+                            const targets = state.players.filter(p => p.alive);
+                            let shotTarget = null;
+                            if (deadPlayer.isHost) {
+                                shotTarget = await promptTargetSelection('獵人開槍', '選擇一名玩家帶走', targets, epoch, true);
+                            } else if (deadPlayer.isBot && targets.length > 0) {
+                                shotTarget = targets[Math.floor(Math.random() * targets.length)].id;
+                            }
+                            if (epoch !== gameEpoch) return;
+                            if (shotTarget !== null && state.players[shotTarget] && state.players[shotTarget].alive) {
+                                state.players[shotTarget].alive = false;
+                                hostLog(`${deadPlayer.number} 號倒下前帶走了 ${state.players[shotTarget].number} 號 ${state.players[shotTarget].name}。`);
+                            }
+                        }
+                    }
+
+                    renderPlayersGrid();
+                    const winAfterNight = checkWinner();
+                    if (winAfterNight) {
+                        finishGame(winAfterNight.winner, winAfterNight.reason);
+                        return;
+                    }
+
+                    const exileId = await runDayVote(epoch);
+                    if (epoch !== gameEpoch) return;
+
+                    if (exileId !== null && state.players[exileId] && state.players[exileId].alive) {
+                        const exiled = state.players[exileId];
+                        exiled.alive = false;
+                        hostLog(`投票結果：${exiled.number} 號 ${exiled.name} 被放逐出局。`);
+                        if (exiled.role === 'hunter') {
+                            const targets = state.players.filter(p => p.alive);
+                            let shotTarget = null;
+                            if (exiled.isHost) {
+                                shotTarget = await promptTargetSelection('獵人開槍', '放逐前可帶走一名玩家', targets, epoch, true);
+                            } else if (exiled.isBot && targets.length > 0) {
+                                shotTarget = targets[Math.floor(Math.random() * targets.length)].id;
+                            }
+                            if (epoch !== gameEpoch) return;
+                            if (shotTarget !== null && state.players[shotTarget] && state.players[shotTarget].alive) {
+                                state.players[shotTarget].alive = false;
+                                hostLog(`${exiled.number} 號倒下前帶走了 ${state.players[shotTarget].number} 號 ${state.players[shotTarget].name}。`);
+                            }
+                        }
+                    } else {
+                        hostLog('本輪投票無人放逐。');
+                    }
+
+                    renderPlayersGrid();
+                    const winAfterVote = checkWinner();
+                    if (winAfterVote) {
+                        finishGame(winAfterVote.winner, winAfterVote.reason);
+                        return;
+                    }
+
+                    if (!(await sleep(1200, epoch))) return;
+                }
+            }
+
+            function finishGame(winner, reason) {
+                state.phase = 'gameover';
+                setTheme('day');
+                renderGameOver(winner, reason, state.players);
+                broadcastState({
+                    type: 'state_sync',
+                    phase: 'gameover',
+                    day: state.day,
+                    title: '對局結束',
+                    subtitle: reason,
+                    players: state.players
+                });
+                broadcastState({ type: 'gameover', winner, reason, players: state.players });
+            }
+
+            function renderGameOver(winner, reason, players) {
+                const card = document.getElementById('gameover-card');
+                document.getElementById('winner-title').textContent = winner === 'wolf' ? '狼人陣營獲勝' : '好人陣營獲勝';
+                document.getElementById('winner-reason').textContent = reason;
+                document.getElementById('reveal-grid').innerHTML = players.map(p => {
+                    const r = ROLES[p.role] || ROLES.villager;
+                    return `
+                        <div class="p-3 rounded-xl border mono-border flex items-center gap-2.5" style="background: var(--bg-subtle);">
+                            ${renderPortraitSvg(p.alive)}
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold truncate">${p.number} 號 · ${escapeHtml(p.name)}</div>
+                                <div class="text-[11px] mono-text-secondary">${r.name} · ${p.alive ? '存活' : '淘汰'}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                document.getElementById('btn-again').classList.toggle('hidden', netMode === 'join');
+                hideBar();
+                card.classList.remove('hidden');
+            }
+
+            // Explicit Event Binding
+            function bindEvents() {
+                const cls = document.body.classList;
+                document.getElementById('btn-again').addEventListener('click', startHostGame);
+                document.getElementById('btn-see-board').addEventListener('click', () => document.getElementById('gameover-card').classList.add('hidden'));
+                document.getElementById('btn-show-log').addEventListener('click', () => { cls.remove('show-diary'); cls.toggle('show-log'); });
+                document.getElementById('btn-show-diary').addEventListener('click', () => { cls.remove('show-log'); cls.toggle('show-diary'); document.getElementById('btn-show-diary').classList.remove('has-new'); });
+                document.getElementById('btn-toggle-diary').addEventListener('click', () => cls.remove('show-diary'));
+                const grid = document.getElementById('players-grid');
+                const tap = e => {
+                    const card = e.target.closest('[data-id]');
+                    if (card && voteHandler) voteHandler(Number(card.dataset.id));
+                };
+                grid.addEventListener('click', tap);
+                grid.addEventListener('keydown', e => { if (e.key === 'Enter') tap(e); });
+                document.getElementById('btn-top-landing').addEventListener('click', () => {
+                    bumpEpoch();
+                    setTheme('night');
+                    showScreen('landing');
+                });
+                document.getElementById('btn-enter-game').addEventListener('click', () => showScreen('lobby'));
+                document.getElementById('btn-back-lobby').addEventListener('click', () => {
+                    bumpEpoch();
+                    setTheme('night');
+                    showScreen('lobby');
+                });
+                document.getElementById('btn-gameover-lobby').addEventListener('click', () => {
+                    bumpEpoch();
+                    setTheme('night');
+                    showScreen('lobby');
+                });
+
+                document.getElementById('btn-open-guide').addEventListener('click', openGuideModal);
+                document.getElementById('btn-landing-guide').addEventListener('click', openGuideModal);
+                document.getElementById('btn-close-guide').addEventListener('click', closeGuideModal);
+                document.getElementById('role-guide-modal').addEventListener('click', e => {
+                    if (e.target.id === 'role-guide-modal') closeGuideModal();
+                });
+
+                document.querySelectorAll('.guide-tab').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        activeGuideTab = btn.dataset.guideTab;
+                        renderRoleGuide();
+                    });
+                });
+
+                document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+                    const isDay = document.body.classList.contains('theme-day');
+                    setTheme(isDay ? 'night' : 'day');
+                });
+
+                document.getElementById('toast-close').addEventListener('click', () => {
+                    document.getElementById('toast-banner').classList.add('hidden');
+                });
+
+                document.getElementById('mode-solo').addEventListener('click', () => setNetMode('solo'));
+                document.getElementById('mode-host').addEventListener('click', () => setNetMode('host'));
+                document.getElementById('mode-join').addEventListener('click', () => setNetMode('join'));
+                document.getElementById('btn-connect-room').addEventListener('click', joinHostRoom);
+
+                document.getElementById('btn-copy-room').addEventListener('click', () => {
+                    const input = document.getElementById('room-code-display');
+                    if (!input) return;
+                    input.select();
+                    try {
+                        document.execCommand('copy');
+                        showToast('已複製房間代碼');
+                    } catch (_) {
+                        showToast('請手動複製房間代碼');
+                    }
+                });
+
+                document.querySelectorAll('.preset-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const n = Number(btn.dataset.preset);
+                        if (PRESETS[n]) {
+                            roleConfig = { ...PRESETS[n] };
+                            renderRoleConfig();
+                        }
+                    });
+                });
+
+                document.getElementById('role-config-grid').addEventListener('click', e => {
+                    const target = e.target.closest('[data-role-delta]');
+                    if (!target) return;
+                    const [key, deltaStr] = target.dataset.roleDelta.split(':');
+                    adjustRole(key, Number(deltaStr));
+                });
+
+                document.getElementById('btn-start-game').addEventListener('click', startHostGame);
+                document.getElementById('btn-restart-game').addEventListener('click', () => confirmBar('確認重新開局', startHostGame));
+
+                document.getElementById('btn-toggle-diary').addEventListener('click', () => {
+                    if (window.matchMedia('(max-width: 640px)').matches) return;
+                    const textEl = document.getElementById('night-diary-text');
+                    const btn = document.getElementById('btn-toggle-diary');
+                    const hidden = textEl.classList.toggle('hidden');
+                    btn.textContent = hidden ? '展開' : '收合';
+                });
+
+                document.addEventListener('keydown', e => {
+                    if (e.key === 'Escape') closeGuideModal();
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                try {
+                    renderRoleConfig();
+                    renderRoleGuide();
+                    detectPeerAvailability();
+                    bindEvents();
+                    showScreen('landing');
+                } catch (err) {
+                    showToast('初始化發生錯誤，請重新整理頁面');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
