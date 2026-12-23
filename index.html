@@ -157,6 +157,16 @@
             100% { transform: scale(1); }
         }
 
+
+        .story-event { border: 1px solid var(--border-color); padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.65; }
+        .story-event ul { list-style: disc; padding-left: 18px; margin-top: 5px; color: var(--text-secondary); }
+        #story-panel { max-height: 420px; overflow-y: auto; }
+        @media (max-width: 640px) {
+            #story-panel { order: 3; max-height: 24vh; min-height: 90px; overflow-y: auto; padding: 9px; }
+            #story-panel details { padding-bottom: 2px; }
+            .story-event { padding: 7px 9px; font-size: 11px; }
+        }
+
         .custom-scroll::-webkit-scrollbar {
             width: 6px;
         }
@@ -262,22 +272,11 @@
         .target-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 128px; padding: 12px; border-radius: 12px; font-size: 12px; animation: deal .35s ease backwards; }
         .target-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 
-        #night-scene { display: none; position: relative; overflow: hidden; border-radius: 12px; background: #101018; color: #e4e4e7; height: 220px; }
-        #screen-game:has(.story-choice, .patrol-grid) #night-scene { display: block; }
-        #night-scene svg { width: 100%; height: 100%; display: block; }
-        #night-scene p { position: absolute; top: 10px; left: 12px; right: 90px; font-size: 12px; }
-        #night-scene .moon, #night-scene .stars, #night-scene .fog { fill: #f4f4f5; }
-        #night-scene .houses path { fill: #2a2a35; }
-        #night-scene .win { fill: #d4d4d8; animation: flicker 3.2s ease-in-out infinite; }
-        #night-scene .stars circle { animation: flicker 2.6s ease-in-out infinite; }
-        #night-scene .stars circle:nth-child(even) { animation-delay: -1.3s; }
-        #night-scene .fog { opacity: .09; animation: drift 9s ease-in-out infinite alternate; }
         @keyframes flicker { 50% { opacity: .25; } }
         @keyframes drift { to { transform: translateX(130px); } }
         @media (max-width: 640px) {
             #screen-game:has(.story-choice, .patrol-grid) #action-panel { display: flex; flex-direction: column; }
             #screen-game:has(.story-choice, .patrol-grid) #action-panel > * { flex-shrink: 0; }
-            #screen-game:has(.story-choice, .patrol-grid) #night-scene { flex: 1 0 90px; height: auto; margin-bottom: 0; }
         }
 
         @keyframes blink { 50% { opacity: .25; } }
@@ -305,6 +304,13 @@
             #role-config-grid > div > div:first-child { flex-direction: column; gap: 0; }
             #role-config-grid > div > div:first-child > span { display: flex !important; border: 0; height: 22px; }
         }
+      #screen-game:has(.pick-btn) #board > :first-child { display: none; }
+        #screen-game:has(.pick-btn) #board > :nth-child(2) { grid-column: 1 / -1; }
+        .story-choice.selected { background: var(--text-primary) !important; color: var(--bg-secondary) !important; }
+        .story-choice.selected svg { color: inherit; }
+        #btn-start-seq:disabled { opacity: .35; cursor: not-allowed; }
+        .target-card.mate { border: 2px dashed #dc2626; background: rgba(220,38,38,.12); }
+        .mate-tag { background: #dc2626; color: #fff; border-radius: 6px; padding: 1px 8px; font-weight: 700; }
     </style>
 </head>
 <body class="theme-night landing-grid">
@@ -471,10 +477,6 @@
                 <div id="action-content" class="space-y-3">
                     <p class="text-xs mono-text-secondary">等待回合推進...</p>
                 </div>
-                <div id="night-scene" aria-hidden="true">
-                    <svg viewBox="0 0 370 200" preserveAspectRatio="xMidYMax slice"><circle class="moon" cx="292" cy="82" r="24"/><g class="stars"><circle cx="40" cy="30" r="1.5"/><circle cx="112" cy="62" r="1"/><circle cx="185" cy="22" r="1.8"/><circle cx="238" cy="90" r="1"/><circle cx="345" cy="100" r="1.4"/></g><g class="houses"><path d="M8 200V150l30-26 30 26V200z"/><rect class="win" style="animation-delay:-0.0s" x="32" y="164" width="11" height="13"/><path d="M78 200V132l30-26 30 26V200z"/><rect class="win" style="animation-delay:-0.7s" x="102" y="146" width="11" height="13"/><path d="M150 200V160l30-26 30 26V200z"/><rect class="win" style="animation-delay:-1.4s" x="174" y="174" width="11" height="13"/><path d="M226 200V140l30-26 30 26V200z"/><rect class="win" style="animation-delay:-2.0999999999999996s" x="250" y="154" width="11" height="13"/><path d="M298 200V154l30-26 30 26V200z"/><rect class="win" style="animation-delay:-2.8s" x="322" y="168" width="11" height="13"/></g><ellipse class="fog" cx="120" cy="188" rx="170" ry="14"/></svg>
-                    <p>夜深了。留意身邊經過的人和聲音。</p>
-                </div>
             </div>
 
             <!-- Night Diary Card (Collapsible, shown after night resolution) -->
@@ -488,6 +490,30 @@
                 </div>
                 <div id="night-diary-text" class="text-sm leading-relaxed"></div>
             </div>
+
+
+            <!-- Public objective story records; separate from each player's private night diary -->
+            <section id="story-panel" class="hidden mono-card rounded-2xl p-5 space-y-3" aria-live="polite">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold">村莊客觀事件紀錄</h3>
+                        <p class="text-xs mono-text-secondary">僅呈現本局已生成的公共資料；不包含身份判斷或推理結論。</p>
+                    </div>
+                    <span id="story-round-label" class="text-xs border mono-border rounded-lg px-3 py-1.5">等待第一輪</span>
+                </div>
+                <div>
+                    <h4 class="text-xs font-semibold mb-2">本輪事件</h4>
+                    <div id="story-current" class="space-y-2"></div>
+                </div>
+                <details>
+                    <summary class="cursor-pointer text-xs font-semibold py-2">歷史事件紀錄</summary>
+                    <div id="story-history" class="space-y-2 pt-2"></div>
+                </details>
+                <div id="story-final-wrap" class="hidden border-t mono-border pt-3">
+                    <h4 class="text-xs font-semibold mb-2">目前完整紀錄（持續更新）</h4>
+                    <div id="story-final" class="space-y-2"></div>
+                </div>
+            </section>
 
             <!-- Main Grid: Players + Personal Log -->
             <div id="board" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -652,6 +678,13 @@
                 { id: 'roof', label: '爬上屋頂遠望', narrative: '我悄悄爬上屋頂，伏低身子看著整條街' },
                 { id: 'knock', label: '敲鄰居門示警', narrative: '我輕敲鄰居的門板三下，提醒他們把門閂好' }
             ));
+            PATROL_SCENARIOS.push(
+                { id: 'wedding', prompt: '村長嫁女兒的喜宴剛散，新郎卻不見了，紅燈籠下只剩一隻鞋。', choices: [{ id: 'check_tracks', label: '沿著鞋印找人', narrative: '我提著喜燈沿鞋印走，發現腳印走到一半變了形狀' }, { id: 'hold_breath', label: '躲到酒桌下', narrative: '我縮在酒桌下，聽見有人邊啃雞腿邊嘆氣' }, { id: 'knock', label: '敲鑼叫醒大家', narrative: '我敲響喜宴的銅鑼，只叫醒了村長家的鵝' }] },
+                { id: 'bakery', prompt: '麵包坊半夜飄出香味，可是麵包師傅三天前就出遠門了。', choices: [{ id: 'mark_window', label: '從窗縫偷看', narrative: '我扒著窗縫偷看，只見一條沾滿麵粉的影子閃過' }, { id: 'watch_gate', label: '守在後門', narrative: '我抄起擀麵棍守在後門，撿到一塊咬過的肉桂捲' }, { id: 'extinguish_lamp', label: '熄燈裝睡', narrative: '我熄了燈裝睡，聽見有人小聲抱怨麵包烤焦了' }] },
+                { id: 'scarecrow', prompt: '田裡的稻草人換了位置，現在正面朝著你家。', choices: [{ id: 'watch_gate', label: '上前檢查稻草人', narrative: '我掀開稻草人的帽子，裡面掉出一撮灰毛' }, { id: 'roof', label: '爬上穀倉監看', narrative: '我趴在穀倉頂盯著稻草人，眨眼間它又近了三步' }, { id: 'step_back', label: '裝作沒看見', narrative: '我吹著口哨走開，背後傳來稻草摩擦的聲音' }] },
+                { id: 'goat', prompt: '鄰居的山羊掙脫繩子，嘴裡叼著一封沒有署名的信。', choices: [{ id: 'check_tracks', label: '跟山羊搶信', narrative: '我和山羊拔河半天，搶到寫著「今晚老地方」的半張紙' }, { id: 'mark_window', label: '循繩子找線索', narrative: '我檢查斷掉的繩子，切口整齊得不像是羊咬的' }, { id: 'hold_breath', label: '跟蹤那隻羊', narrative: '我悄悄跟著山羊，牠熟門熟路地停在一扇後窗下' }] }
+            );
+            PATROL_SCENARIOS.sort(() => Math.random() - 0.5); // 每次開啟順序不同
 
             const ICONS = {
                 watch_gate: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
@@ -722,6 +755,199 @@
                 nightData: null,
                 myDiaryHistory: []
             };
+
+
+            // Public five-round objective story records. This system is independent
+            // from role actions, personal night diaries, and win-condition logic.
+            const STORY_EVENT_CATALOG = (() => {
+                const motifs = [
+                    { key: 'archive', location: '村政資料室', object: '灰色檔案盒', category: 'document',
+                      rounds: [
+                        ['07:20', '被移到靠窗第二層', ['資料室靠窗第二層出現一個灰色檔案盒。', '盒蓋標籤記載「A-17」。']],
+                        ['08:10', '盒側新增一枚圓形貼紙', ['灰色檔案盒仍在靠窗第二層。', '盒側多了一枚直徑約兩公分的藍色圓形貼紙。']],
+                        ['08:45', '外層清單列出三份文件', ['資料室清單記載檔案盒 A-17 內有三份文件。', '清單右下角印有更新時間 08:42。']],
+                        ['09:05', '封條與清單被一併存檔', ['檔案盒 A-17 的封條編號為 0316。', '存檔清單記載三份文件，更新時間為 08:42。']]
+                      ]},
+                    { key: 'clock', location: '鐘樓', object: '壁掛時鐘', category: 'equipment',
+                      rounds: [
+                        ['06:50', '停止在 06:47', ['鐘樓壁掛時鐘的指針停在 06:47。', '鐘面玻璃沒有明顯裂痕。']],
+                        ['07:35', '旁邊出現一張維修便條', ['壁掛時鐘仍停在 06:47。', '維修便條上寫著「待檢查」，沒有署名。']],
+                        ['08:20', '巡檢表記錄電池槽狀態', ['巡檢表記載時鐘電池槽已打開。', '表格記錄時間為 08:18，未填寫處理人欄位。']],
+                        ['09:00', '維修紀錄補上零件編號', ['鐘樓時鐘零件編號為 C-204。', '維修紀錄仍標示待檢查，沒有記載完成時間。']]
+                      ]},
+                    { key: 'well', location: '中央廣場水井', object: '銅製量杯', category: 'object',
+                      rounds: [
+                        ['07:05', '出現在井沿內側', ['中央廣場水井內側放著一只銅製量杯。', '量杯把手刻有一道短線。']],
+                        ['07:55', '量杯旁出現一圈水痕', ['銅製量杯仍在水井內側。', '井沿新增一圈未乾的水痕。']],
+                        ['08:30', '公共清潔表記載水痕範圍', ['清潔表記載水痕直徑約 18 公分。', '表格的巡查欄標示 08:28。']],
+                        ['09:10', '物品登記補上刻印代碼', ['銅製量杯刻印代碼為 W-18。', '物品登記位置為中央廣場水井內側。']]
+                      ]},
+                    { key: 'notice', location: '公告欄', object: '藍色公告紙', category: 'public_record',
+                      rounds: [
+                        ['07:15', '出現在公告欄右下角', ['公告欄右下角新增一張藍色公告紙。', '紙面日期為本月 12 日。']],
+                        ['08:00', '紙張下方出現相同格式的編號', ['藍色公告紙仍張貼在右下角。', '紙張下方印有編號 N-52。']],
+                        ['08:40', '公告抄本記錄兩行文字', ['公告抄本記錄兩行文字及編號 N-52。', '抄本登記時間為 08:37。']],
+                        ['09:15', '完整存檔件顯示發布欄空白', ['存檔件編號 N-52，日期為本月 12 日。', '存檔件的發布單位欄與署名欄皆為空白。']]
+                      ]},
+                    { key: 'lamp', location: '東側走廊', object: '感應燈', category: 'environment',
+                      rounds: [
+                        ['06:40', '停止亮起', ['東側走廊第三盞感應燈沒有亮起。', '走廊其他燈具維持照明。']],
+                        ['07:25', '燈罩下出現細小刮痕', ['第三盞感應燈仍未亮起。', '燈罩下緣可見兩道細小刮痕。']],
+                        ['08:15', '設備表記錄感應範圍', ['設備表記載第三盞燈的感應範圍為 3 公尺。', '檢查時間為 08:12。']],
+                        ['09:20', '保養單記錄燈具型號', ['燈具型號為 L-03，位置為東側走廊。', '保養單記載故障狀態未解除。']]
+                      ]},
+                    { key: 'bench', location: '車站候車亭', object: '木製長椅', category: 'space',
+                      rounds: [
+                        ['07:00', '椅面上出現一條白色粉線', ['候車亭木製長椅椅面出現一條白色粉線。', '粉線長約 12 公分。']],
+                        ['07:50', '粉線旁出現一枚紙標', ['木製長椅上的白色粉線仍可見。', '粉線旁新增一枚空白紙標。']],
+                        ['08:35', '場地紀錄標示座椅區域', ['場地紀錄將該長椅標示為 B-2 區。', '紙標尺寸記載為 4 乘 2 公分。']],
+                        ['09:25', '巡查表列出座椅完整位置', ['巡查表記載 B-2 區木製長椅位於候車亭北側。', '白色粉線長 12 公分，空白紙標仍在旁邊。']]
+                      ]}
+                ];
+                const catalog = [];
+                motifs.forEach(m => m.rounds.forEach((r, idx) => catalog.push({
+                    id: `story_${m.key}_r${idx + 1}`, category: m.category, round: idx + 1,
+                    motif: m.key, location: m.location, time: r[0], object: m.object,
+                    action: r[1], facts: r[2].slice(),
+                    clueTags: [m.location, m.object, m.key],
+                    compatibleTags: ['公共紀錄', '場景物件', m.category]
+                })));
+                return catalog;
+            })();
+
+            class StoryEventManager {
+                constructor() { this.resetStory(); }
+                resetStory() {
+                    this.events = [];
+                    this.generatedRounds = [];
+                    this.activeMotif = null;
+                    this.finalRecords = [];
+                    this.targetRounds = 5;
+                }
+                setPlayerCount(count) {
+                    // 4 players => 5 target story rounds; each additional player adds one.
+                    this.targetRounds = Math.max(5, Number(count || 4) + 1);
+                }
+                getDetailLevel(roundNumber) {
+                    // Evidence becomes progressively more specific as the game approaches
+                    // its player-count-based story target. It never caps the game itself.
+                    return Math.min(4, Math.max(1, Math.ceil((roundNumber / this.targetRounds) * 4)));
+                }
+                validateEvent(event) {
+                    return !!event && typeof event.id === 'string' &&
+                        Number.isInteger(event.round) && event.round >= 1 &&
+                        Array.isArray(event.facts) && event.facts.length > 0 &&
+                        ['environment','object','time','document','location','equipment','public_record','space'].includes(event.category);
+                }
+                checkCompatibility(a, b) {
+                    if (!a || !b || a.id === b.id) return false;
+                    if (a.object === b.object && a.time === b.time && a.location !== b.location) return false;
+                    return true;
+                }
+                saveEvent(event) {
+                    if (!this.validateEvent(event) || this.events.some(e => e.id === event.id)) return false;
+                    if (this.events.some(e => e.round === event.round && !this.checkCompatibility(e, event))) return false;
+                    this.events.push(JSON.parse(JSON.stringify(event)));
+                    return true;
+                }
+                getPreviousEvents() { return this.events.map(e => JSON.parse(JSON.stringify(e))); }
+                generateRound(roundNumber) {
+                    if (!Number.isInteger(roundNumber) || roundNumber < 1) return null;
+                    if (this.generatedRounds.includes(roundNumber)) return this.snapshot();
+                    if (roundNumber > 1 && !this.generatedRounds.includes(roundNumber - 1)) return null;
+                    const detail = this.getDetailLevel(roundNumber);
+                    const stageIndex = detail - 1;
+                    const motifs = [...new Set(STORY_EVENT_CATALOG.map(e => e.motif))];
+                    if (!this.activeMotif) this.activeMotif = motifs[Math.floor(Math.random() * motifs.length)];
+                    const selectedMotifs = [this.activeMotif];
+                    const otherMotifs = motifs.filter(m => m !== this.activeMotif);
+                    selectedMotifs.push(otherMotifs[Math.floor(Math.random() * otherMotifs.length)]);
+                    selectedMotifs.forEach((motif, index) => {
+                        const base = STORY_EVENT_CATALOG.find(e => e.motif === motif && e.round === detail);
+                        if (!base) return;
+                        const event = JSON.parse(JSON.stringify(base));
+                        event.id = `story_${motif}_round_${roundNumber}`;
+                        event.round = roundNumber;
+                        event.detailLevel = detail;
+                        if (roundNumber > this.targetRounds) {
+                            event.action = `第 ${roundNumber} 輪再次登錄：${event.action}`;
+                            event.facts.push(`本筆為第 ${roundNumber} 輪新增的複核紀錄；資料內容僅沿用本事件已列出的物件與紀錄。`);
+                        }
+                        if (index === 1) event.clueTags = [...event.clueTags, '獨立紀錄'];
+                        this.saveEvent(event);
+                    });
+                    this.generatedRounds.push(roundNumber);
+                    return this.snapshot();
+                }
+                recordNightOutcome(dayNumber, deaths) {
+                    // Only publish an attack report when a wolf-caused death actually occurred.
+                    // A selected target, blocked attack, witch save, or no target is not an attack report.
+                    const wolfDeath = (deaths || []).some(d => d && d.cause === 'wolf');
+                    if (!wolfDeath) return false;
+                    const id = `story_night_report_${dayNumber}`;
+                    if (this.events.some(e => e.id === id)) return false;
+                    return this.saveEvent({
+                        id, category: 'public_record', round: dayNumber, motif: 'night_report',
+                        location: '村莊公告室', time: `第 ${dayNumber} 夜後`, object: '夜間傷亡通報',
+                        action: '公告室登記一筆夜間人員傷亡通報',
+                        facts: ['本夜有一筆人員傷亡通報完成登記。', '通報未記載任何玩家身份或陣營資訊。'],
+                        clueTags: ['公告室', '夜間通報'], compatibleTags: ['公共紀錄', '傷亡紀錄']
+                    });
+                }
+                snapshot() {
+                    return {
+                        events: this.getPreviousEvents(),
+                        generatedRounds: this.generatedRounds.slice(),
+                        finalRecords: this.finalRecords.map(e => JSON.parse(JSON.stringify(e))),
+                        targetRounds: this.targetRounds
+                    };
+                }
+                loadSnapshot(data) {
+                    if (!data || !Array.isArray(data.events)) return;
+                    this.events = data.events.filter(e => this.validateEvent(e)).map(e => JSON.parse(JSON.stringify(e)));
+                    this.generatedRounds = Array.isArray(data.generatedRounds) ? data.generatedRounds.slice() : [];
+                    this.finalRecords = Array.isArray(data.finalRecords) ? data.finalRecords.slice() : [];
+                    this.targetRounds = Math.max(5, Number(data.targetRounds || this.targetRounds || 5));
+                    this.activeMotif = this.events.find(e => e.round === 1)?.motif || null;
+                }
+                generateFinalRecords() {
+                    this.finalRecords = this.getPreviousEvents();
+                    return this.finalRecords;
+                }
+            }
+
+            const storyEventManager = new StoryEventManager();
+
+            function renderStoryPanel() {
+                const panel = document.getElementById('story-panel');
+                const current = document.getElementById('story-current');
+                const history = document.getElementById('story-history');
+                const final = document.getElementById('story-final');
+                if (!panel || !current || !history || !final) return;
+                const round = Math.max(0, state.day || 0);
+                const events = storyEventManager.getPreviousEvents();
+                panel.classList.toggle('hidden', !state.players.length);
+                document.getElementById('story-round-label').textContent = round
+                    ? `第 ${round} 輪｜基準 ${storyEventManager.targetRounds} 輪（遊戲結束前持續更新）` : '等待第一輪';
+                const currentEvents = events.filter(e => e.round === round);
+                current.innerHTML = currentEvents.length
+                    ? currentEvents.map(e => `<article class="story-event"><div class="flex flex-wrap justify-between gap-2"><b>${escapeHtml(e.location)}</b><span>${escapeHtml(e.time)} · ${escapeHtml(e.object)}</span></div><p class="mt-1">${escapeHtml(e.action)}</p><ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></article>`).join('')
+                    : `<p class="text-xs mono-text-secondary">${'本輪客觀紀錄尚未產生。'}</p>`;
+                history.innerHTML = events.map(e => `<article class="story-event"><div class="flex flex-wrap justify-between gap-2"><b>第 ${e.round} 輪 · ${escapeHtml(e.location)}</b><span>${escapeHtml(e.time)}</span></div><p class="mt-1">${escapeHtml(e.object)}：${escapeHtml(e.action)}</p><ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></article>`).join('') || '<p class="text-xs mono-text-secondary">尚無歷史事件。</p>';
+                final.innerHTML = storyEventManager.finalRecords.length
+                    ? storyEventManager.finalRecords.map(e => `<article class="story-event"><b>第 ${e.round} 輪｜${escapeHtml(e.location)}｜${escapeHtml(e.time)}</b><ul>${e.facts.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></article>`).join('')
+                    : '<p class="text-xs mono-text-secondary">第五輪將彙整本局已生成的事件，不新增未曾發生的紀錄。</p>';
+                document.getElementById('story-final-wrap').classList.toggle('hidden', !storyEventManager.finalRecords.length);
+                const finalHeading = document.querySelector('#story-final-wrap h4');
+                if (finalHeading) finalHeading.textContent = state.phase === 'gameover' ? '遊戲結束｜完整村莊紀錄' : '目前完整紀錄（持續更新）';
+            }
+
+            function publishStoryRound(roundNumber) {
+                const snapshot = storyEventManager.generateRound(roundNumber);
+                if (!snapshot) return;
+                renderStoryPanel();
+                broadcastState({ type: 'story_sync', story: snapshot });
+            }
 
             // Toast helper (no alert/confirm)
             function showToast(msg, duration = 3200) {
@@ -1022,7 +1248,9 @@
                 } else if (data.type === 'diary_ok') {
                     diaryAcks.get(conn.peer)?.();
                 } else if (data.type === 'vote') {
-                    remoteVotes.get(conn.peer)?.(data.result);
+                    const resolveVote = remoteVotes.get(conn.peer);
+                    remoteVotes.delete(conn.peer);
+                    resolveVote?.(data.result);
                 } else if (data.type === 'action_result') {
                     if (typeof remoteActionResolver === 'function') {
                         remoteActionResolver(data.result);
@@ -1054,8 +1282,12 @@
                     showScreen('game');
                     state.myId = data.myId;
                     state.players = data.players || [];
+                    storyEventManager.resetStory();
+                    storyEventManager.loadSnapshot(data.story || { events: [], generatedRounds: [], finalRecords: [] });
+                    renderStoryPanel();
                     played.clear();
                     speeches = {};
+                    voteTally = null;
                     state.myDiaryHistory = [];
                     document.getElementById('gameover-card').classList.add('hidden');
                     document.getElementById('night-diary-card').classList.add('hidden');
@@ -1073,11 +1305,19 @@
                     if (data.phase === 'night') speeches = {};
                     state.day = data.day ?? state.day;
                     state.players = data.players || state.players;
+                    if (data.story) storyEventManager.loadSnapshot(data.story);
+                    renderStoryPanel();
                     setTheme(state.phase === 'day' ? 'day' : 'night');
                     updateStatusBanner(data.title || '', data.subtitle || '', state.phase === 'night');
                     renderPlayersGrid();
+                } else if (data.type === 'story_sync') {
+                    storyEventManager.loadSnapshot(data.story || {});
+                    renderStoryPanel();
                 } else if (data.type === 'speech') {
                     speeches[data.id] = data.text;
+                    renderPlayersGrid();
+                } else if (data.type === 'vote_result') {
+                    voteTally = data.tally || null;
                     renderPlayersGrid();
                 } else if (data.type === 'log') {
                     addLog(data.text, false);
@@ -1109,6 +1349,8 @@
                         });
                     }
                 } else if (data.type === 'gameover') {
+                    if (data.story) storyEventManager.loadSnapshot(data.story);
+                    renderStoryPanel();
                     hideDawn();
                     renderGameOver(data.winner, data.reason, data.players || []);
                 }
@@ -1161,6 +1403,7 @@
                             <div class="text-xs font-medium truncate w-full">${escapeHtml(p.name)}${isMe ? ' (你)' : ''}</div>
                             <div class="text-[11px] mono-text-secondary">${showRole && roleInfo ? roleInfo.name : '未知身份'}</div>
                             ${speeches[p.id] ? `<div class="speech w-full mt-1 px-2 py-1.5 rounded-lg border mono-border text-xs leading-snug text-left break-words ${fx('say' + state.day + '-' + p.id, 'fx-pop')}">「${escapeHtml(speeches[p.id])}」</div>` : ''}
+                            ${voteTally ? `<div class="mt-1.5 px-3 py-1 rounded-full border-2 mono-border text-xs font-bold" style="background:var(--bg);">${voteTally[p.id] || 0} 票</div>` : ''}
                         </div>
                     `;
                 }).join('');
@@ -1189,10 +1432,11 @@
 
             // Interactive Prompts
             function targetCard(c, attr, cls) {
-                return `<button type="button" ${attr}="${c.id}" class="${cls} target-card player-card mono-card">
+                return `<button type="button" ${attr}="${c.id}" class="${cls} target-card player-card mono-card ${c.mate ? 'mate' : ''}">
                     <span class="mono-text-secondary">${c.number} 號</span>
                     ${renderPortraitSvg(true)}
                     <span class="target-name">${escapeHtml(c.name)}${c.id === state.myId ? ' (你)' : ''}</span>
+                    ${c.mate ? '<span class="mate-tag">狼隊友</span>' : ''}
                 </button>`;
             }
 
@@ -1331,7 +1575,7 @@
                     };
 
                     content.innerHTML = `
-                        <div class="patrol-intro p-3.5 rounded-xl border mono-border space-y-3" style="background: var(--bg-subtle);">
+                        <div class="patrol-intro space-y-3">
                             <div class="text-xs mono-text-secondary">第 ${day} 夜情境，選一個行動</div>
                             <p class="text-sm leading-relaxed">${escapeHtml(scenario.prompt)}</p>
                             <div class="choice-grid grid grid-cols-2 gap-2">
@@ -1475,6 +1719,12 @@
 
             // 夜間遭遇：full = 完整記憶，frag = 片段
             const ENCOUNTERS = [
+                { full: '撿到一顆還溫熱的水煮蛋，蛋殼碎屑一路撒向 {p} 那邊', frag: '熱熱的蛋……誰的宵夜' },
+                { full: '聽見 {p} 附近有人在練習學公雞叫', frag: '假假的雞啼……忍笑聲' },
+                { full: '發現晾衣繩上少了一件斗篷，泥印往 {p} 那側去', frag: '飄動的斗篷……泥巴味' },
+                { full: '被一群受驚的鵝追著跑，牠們是從 {p} 那一帶衝出來的', frag: '鵝叫……拼命地跑' },
+                { full: '看見 {p} 那排有扇窗亮了又滅，像在打暗號', frag: '一閃、兩閃……暗號' },
+                { full: '聞到 {p} 附近飄來濃得奇怪的大蒜味', frag: '刺鼻的大蒜……噴嚏聲' },
                 { full: '看見一盞沒點亮的燈籠，晃向 {p} 那一帶', frag: '一盞燈籠……一個人影' },
                 { full: '聽見井邊有水聲，濕腳印朝 {p} 的方向延伸', frag: '水聲……濕掉的地面' },
                 { full: '聽到 {p} 附近有扇門開了又關', frag: '木門吱呀一聲' },
@@ -1489,6 +1739,10 @@
 
             // [遇到的人或事, [按鈕, 夜記結果]...]：只寫舉動，不透露職業
             const MEETS = [
+                ['鐵匠抱著一隻濕淋淋的貓走來', ['幫忙擦貓', '貓抓了我一下，鐵匠笑得很心虛'], ['問他去哪了', '他說去河邊，鞋子卻是乾的'], ['揮手道別', '我聽見他對貓說「別講出去」']],
+                ['吟遊詩人攔住你，硬要唱新歌', ['耐心聽完', '歌詞裡唱到某人半夜翻牆，但他忘了是誰'], ['打賞請他停', '他收下銅板，神秘地眨了眨眼'], ['拔腿就跑', '歌聲追了我三條街']],
+                ['村長穿著睡衣在街上找東西', ['陪他一起找', '我們在水桶裡找到他的假鬍子'], ['提醒他回家', '他堅稱自己正在夢遊'], ['偷偷記下', '我發現他睡衣下還穿著外出靴']],
+                ['占卜婆婆的攤子居然還沒收', ['抽一支籤', '籤上寫著「小心笑得最大聲的人」'], ['買護身符', '她塞給我一顆大蒜'], ['婉拒離開', '她在背後說我明天會很忙']],
                 ['另一位守夜的村民向我招手', ['結伴巡邏', '我們並肩走了一段路'], ['交換消息', '他低聲說今晚的狗特別安靜'], ['點頭走開', '我沒有多問，各走各的']],
                 ['有人抱著一包草藥匆匆走過', ['上前幫忙', '我替他撿起掉落的葉子'], ['悄悄跟著', '他在井邊停了很久'], ['裝作沒看見', '我低頭快步回家']],
                 ['有人坐在門階上擦拭鐵器', ['打聲招呼', '他只說夜裡別亂走'], ['遠遠觀察', '他一直盯著樹林方向'], ['繞路避開', '我繞過兩條小巷']],
@@ -1496,24 +1750,49 @@
             ];
 
             const pickOne = a => a[Math.floor(Math.random() * a.length)];
-            const SOUNDS = ['聽到開門聲', '看見燈火晃動', '聽到腳步聲', '看見有人影'];
+            const SOUNDS = ['聽到開門聲', '看見燈火晃動', '聽到腳步聲', '看見有人影', '聽到有人打噴嚏', '聽到鵝群亂叫', '聞到一股大蒜味', '看見斗篷一角'];
             // 故事只指向座位範圍；狼人的故事可能全假或真假參半
-            function tellStory(n, kind) {
-                const range = seatRange(n);
-                return kind === 'half'
-                    ? `昨晚我確實出過門，在 ${range}附近${pickOne(SOUNDS)}，但看不清是誰。`
-                    : `昨晚我在 ${range}附近${pickOne(SOUNDS)}。`;
+            // 狼人編故事：格式與真實線索相同，難以分辨
+            function tellStory(n) {
+                const others = state.players.filter(p => p.alive);
+                return `昨晚我${makeClue(pickOne(others).number, n)}。`;
+            }
+
+            // 夜間連結：所有人串成一圈，每人都會目擊到另一人的行動痕跡（不透露職業）
+            const CLUE_TIMES = ['剛熄燈時', '打更前後', '月亮被雲遮住時', '雞還沒叫之前'];
+            const CHOICE_SIGNS = { watch_gate: '有人躲在巷口', extinguish_lamp: '有人吹熄了燈', check_tracks: '有人蹲著看腳印', step_back: '有人貼著牆後退', mark_window: '有人在檢查窗戶', hold_breath: '有人屏住呼吸偷聽', roof: '有人影爬上屋頂', knock: '有人在敲門' };
+            const MOVE_SIGNS = ['有個披斗篷的身影', '有人提著小燈', '有人踮著腳尖', '有個匆忙的影子', '有人抱著一包東西'];
+
+            function makeClue(from, to, sign) {
+                const e = pickOne(ENCOUNTERS).full.replace('{p}', seatRange(to));
+                return `發現${pickOne(CLUE_TIMES)}，${sign || pickOne(MOVE_SIGNS)}從 ${seatRange(from)} 出發，隨後${e}`;
+            }
+
+            // 作證線索：只能證明看到的那一小段時間，不代表對方是好人
+            const ALIBIS = ['看見 {x} 在井邊打水，待了好一會兒', '看見 {x} 蹲在門口餵貓', '聽見 {x} 在屋裡打呼', '看見 {x} 追著一隻跑掉的雞', '和 {x} 隔著窗戶聊了幾句天氣', '看見 {x} 在院子收衣服', '看見 {x} 對著麵團生悶氣', '聽見 {x} 在屋裡五音不全地唱歌'];
+            const makeAlibi = n => pickOne(ALIBIS).replace('{x}', `${n} 號`);
+
+            function buildClues(deaths) {
+                const nd = state.nightData;
+                nd.clues = {};
+                const ring = state.players.filter(p => p.alive || deaths.some(d => d.id === p.id)).sort(() => Math.random() - 0.5);
+                ring.forEach((p, i) => {
+                    const q = ring[(i + 1) % ring.length];
+                    const act = { werewolf: nd.wolfTarget, guard: nd.guardTarget, seer: nd.seerTarget, witch: nd.witchPoisonTarget ?? (nd.witchHealed ? nd.wolfTarget : null) }[q.role];
+                    const story = nd.villagerStories[q.id];
+                    // 有行動目標就指向目標；村民指向附近；沒行動則留在原地
+                    const to = state.players[act]?.number ?? q.number;
+                    const clue = makeClue(q.number, to, story && CHOICE_SIGNS[story.choiceId]);
+                    const failed = nd.villagerStories[p.id] && !nd.villagerStories[p.id].completed;
+                    nd.clues[p.id] = failed ? `記憶很模糊，只確定 ${seatRange(q.number)} 那邊有動靜。` : q.alive && Math.random() < 0.4 ? `途中我${makeAlibi(q.number)}。` : `途中我${clue}。`;
+                });
             }
 
             function makeStory(player, res) {
-                const others = state.players.filter(p => p.alive && p.id !== player.id);
-                const wolves = others.filter(p => p.role === 'werewolf');
-                const pool = wolves.length && Math.random() < 0.3 ? wolves : others;
-                const who = pool[Math.floor(Math.random() * pool.length)];
-                const e = ENCOUNTERS[Math.floor(Math.random() * ENCOUNTERS.length)];
+                const e = pickOne(ENCOUNTERS);
                 const narrative = res.completed
-                    ? `${res.narrative}。${res.meet ? res.meet + '。' : ''}途中我${e.full.replace('{p}', seatRange(who.number))}`
-                    : `我的記憶只剩片段：「……${e.frag}……」是誰、在哪裡，全都想不起來${res.meet ? '。只記得回家路上' + res.meet : ''}`;
+                    ? `${res.narrative}${res.meet ? '。' + res.meet : ''}`
+                    : `我的記憶只剩片段：「……${e.frag}……」${res.meet ? '只記得回家路上' + res.meet : ''}`;
                 return { ...res, narrative };
             }
 
@@ -1577,6 +1856,7 @@
             let chatHandler = null;
             let suspicion = {};
             let votePick = null;
+            let voteTally = null; // 投票完成後才公開的得票數
             const played = new Map();
             function fx(key, cls, delay = 0) {
                 if (!played.has(key)) played.set(key, performance.now());
@@ -1613,6 +1893,9 @@
                 if (range) {
                     state.players.filter(p => p.alive && p.id !== speaker.id && p.number >= +range[1] && p.number <= +range[2]).forEach(p => bump(p.id, 0.4));
                     reply = pickOne(['這個故事我記下了。', '有人能證明嗎？', '跟我聽到的不太一樣。']);
+                } else if (target && /作證/.test(t)) {
+                    bump(target.id, -0.8);
+                    reply = bot === target ? '謝謝你幫我作證。' : pickOne(['作證只能證明那一小段時間吧？', `你跟 ${target.number} 號是不是一夥的？`, '好，這個我先記著。']);
                 } else if (target && /(不是狼|不像狼|好人|金水|相信|清白|保)/.test(t) && !/不是好人|不相信/.test(t)) {
                     bump(target.id, -1.5);
                     reply = bot === target ? '謝謝你相信我，我會繼續找狼。' : `你這麼保 ${target.number} 號，我先記下了。`;
@@ -1645,8 +1928,9 @@
             function promptCardVote(epoch, onSpeak) {
                 return new Promise(resolve => {
                     const content = document.getElementById('action-content');
-                    document.getElementById('action-title').textContent = '白天討論與投票';
-                    document.getElementById('action-hint').textContent = '點玩家卡片後按確認，點自己為棄票';
+                    const myPlayer = state.players.find(p => p.id === state.myId);
+                    document.getElementById('action-title').textContent = myPlayer ? `${myPlayer.number} 號發言與投票` : '白天發言與投票';
+                    document.getElementById('action-hint').textContent = '依座位順序輪流發言；發言後選擇投票對象，票數暫不公開。';
                     const others = state.players.filter(p => p.alive && p.id !== state.myId);
                     const sus = [...others].sort((a, b) => (suspicion[b.id] || 0) - (suspicion[a.id] || 0))[0];
                     const quick = ['我是好人', '你們覺得誰是狼？', '我是預言家'];
@@ -1654,11 +1938,17 @@
                     const me = state.players.find(p => p.id === state.myId);
                     const target = pickOne(others).number;
                     const stories = [];
-                    if (me.role === 'werewolf') stories.push(['編假故事', tellStory(target, 'fake')], ['真假參半', tellStory(target, 'half')]);
-                    else {
-                        const last = state.myDiaryHistory[state.myDiaryHistory.length - 1] || '';
-                        const seen = last.match(/途中我([^。<]+)/);
-                        stories.push(['說昨晚的故事', seen ? `昨晚我${seen[1]}。` : '昨晚的事我只記得片段。']);
+                    const last = state.myDiaryHistory[state.myDiaryHistory.length - 1] || '';
+                    const seen = last.match(/途中我([^。<]+)/);
+                    if (me.role === 'werewolf') {
+                        stories.push(['編假故事', tellStory(target)]);
+                        const ally = others.find(p => p.role === 'werewolf')?.number ?? target;
+                        stories.push([`假作證 ${ally} 號`, `昨晚我${makeAlibi(ally)}，我可以作證。`]);
+                        // 真假參半：沿用自己看到的事，只把最後的地點換掉
+                        if (seen && /～/.test(seen[1])) stories.push(['真假參半', `昨晚我${seen[1].replace(/\d+～\d+ 號(?!.*\d+～)/, seatRange(target))}。`]);
+                    } else {
+                        const about = seen && !/～/.test(seen[1]) && seen[1].match(/(\d+) 號/);
+                        stories.push(about ? [`幫 ${about[1]} 號作證`, `昨晚我${seen[1]}，我可以作證。`] : ['說昨晚的故事', seen ? `昨晚我${seen[1]}。` : '昨晚的事我只記得片段。']);
                     }
                     content.innerHTML = `
                         <div class="flex flex-wrap gap-2">${stories.map(x => `<button type="button" data-say="${x[1]}" class="quick-say mono-btn-primary px-3 py-2 rounded-full text-xs">${x[0]}</button>`).join('')}${quick.map(q => `<button type="button" class="quick-say mono-btn-ghost px-3 py-2 rounded-full text-xs">${q}</button>`).join('')}</div>
@@ -1678,6 +1968,11 @@
                     });
                     voteHandler = id => {
                         if (epoch !== gameEpoch) return;
+                        if (!spoken) {
+                            document.getElementById('action-hint').textContent = '請先完成本輪發言，再選擇投票對象。';
+                            input.focus();
+                            return;
+                        }
                         const p = state.players[id];
                         if (!p || !p.alive) return;
                         votePick = id;
@@ -1696,40 +1991,89 @@
             }
 
             async function runDayVote(epoch) {
-                const alive = state.players.filter(p => p.alive);
-                alive.filter(p => p.isBot).slice(0, 3).forEach(b => {
-                    const t = topSuspect(b);
-                    if (!t) return;
-                    bump(t.id, 0.4);
-                    const wolf = b.role === 'werewolf';
-                    const real = state.players[state.nightData.wolfTarget];
-                    const about = wolf ? t : (real && Math.random() < 0.4 ? real : t);
-                    say(b, `${tellStory(about.number, Math.random() < 0.5 ? 'half' : 'fake')}我有點懷疑那一帶。`);
-                });
-                const ballots = alive.filter(p => !p.isBot).map(async p => {
-                    let pick;
+                const alive = state.players.filter(p => p.alive).sort((a, b) => a.number - b.number);
+                const votes = [];
+                voteTally = null;
+                renderPlayersGrid();
+                hostLog('開始依座位順序發言。');
+
+                // 發言與投票依照座位順序逐一進行；每位玩家的選票先保留，直到全員完成才公開。
+                for (const p of alive) {
+                    if (epoch !== gameEpoch) return null;
+                    document.getElementById('action-title').textContent = `${p.number} 號玩家發言中`;
+                    document.getElementById('action-hint').textContent = `目前輪到 ${p.number} 號；其他玩家請等待。`;
+                    if (p.isBot) {
+                        if (!speeches[p.id]) {
+                            const t = topSuspect(p);
+                            if (t) bump(t.id, 0.4);
+                            const wolf = p.role === 'werewolf';
+                            const real = state.players[state.nightData.wolfTarget];
+                            const about = wolf ? (t || real) : (real && Math.random() < 0.4 ? real : (t || real));
+                            const own = (state.nightData.clues[p.id] || '').replace('途中我', '昨晚我');
+                            const mates = state.players.filter(x => x.alive && x.id !== p.id);
+                            const vouch = wolf ? Math.random() < 0.4 : !/\d～\d/.test(own) && own.includes(' 號');
+                            if (vouch && mates.length) {
+                                if (!wolf && Math.random() < 0.3) {
+                                    say(p, '昨晚的事我不太敢確定。');
+                                } else {
+                                    const match = own.match(/(\d+) 號/);
+                                    const n = wolf ? pickOne(mates).number : (match ? Number(match[1]) : (t || mates[0]).number);
+                                    const who = state.players.find(x => x.number === n);
+                                    if (who) bump(who.id, -0.7);
+                                    say(p, `${wolf ? `昨晚我${makeAlibi(n)}。` : (own || '昨晚我只記得一些片段。')}我可以幫 ${n} 號作證。`);
+                                }
+                            } else {
+                                say(p, `${wolf || !own ? tellStory((about || p).number) : own}我有點懷疑那一帶。`);
+                            }
+                        }
+                        votes.push([p, topSuspect(p)?.id ?? null]);
+                        await sleep(350, epoch);
+                        continue;
+                    }
+
+                    let pick = null;
                     if (p.isHost) {
                         pick = await promptCardVote(epoch, text => judgeSpeech(p, text));
                     } else {
-                        sendToPlayer(p, { type: 'request_vote' });
-                        pick = await new Promise(res => {
-                            remoteVotes.set(p.peerId, res);
-                            setTimeout(() => res(null), 60000);
+                        const response = new Promise(resolve => {
+                            remoteVotes.set(p.peerId, resolve);
+                            sendToPlayer(p, { type: 'request_vote', speakerNumber: p.number });
+                            setTimeout(() => {
+                                if (remoteVotes.get(p.peerId) === resolve) remoteVotes.delete(p.peerId);
+                                resolve(null);
+                            }, 60000);
                         });
+                        pick = await response;
                     }
-                    return [p, pick];
-                });
-                const votes = await Promise.all(ballots);
+                    if (epoch !== gameEpoch) return null;
+                    votes.push([p, pick]);
+                }
+
                 if (epoch !== gameEpoch) return null;
-                alive.filter(p => p.isBot).forEach(b => votes.push([b, topSuspect(b)?.id ?? null]));
+                alive.filter(p => p.isBot && !votes.some(v => v[0].id === p.id)).forEach(b => votes.push([b, topSuspect(b)?.id ?? null]));
+
                 const tally = {};
+                state.players.forEach(p => { tally[p.id] = 0; });
                 votes.forEach(([v, id]) => {
-                    const t = state.players[id];
-                    if (id === null || !t || !t.alive) return;
-                    tally[id] = (tally[id] || 0) + 1;
+                    const target = state.players.find(p => p.id === id);
+                    if (id !== null && target && target.alive) tally[id] = (tally[id] || 0) + 1;
                 });
-                const rank = Object.entries(tally).sort((a, b) => b[1] - a[1]);
-                hostLog('票數：' + (rank.map(([id, n]) => `${state.players[id].number} 號 ${n} 票`).join('、') || '全數棄票'));
+
+                // 全部選票收齊後才向所有玩家公開票數。
+                voteTally = tally;
+                renderPlayersGrid();
+                broadcastState({ type: 'vote_result', tally });
+                hostLog('全員投票完成，得票數：' + (alive.map(p => `${p.number} 號 ${tally[p.id] || 0} 票`).join('、')));
+                document.getElementById('action-title').textContent = '投票結果';
+                document.getElementById('action-hint').textContent = '得票數將顯示三秒，隨後進入放逐結果。';
+                if (!(await sleep(3000, epoch))) return null;
+
+                voteTally = null;
+                renderPlayersGrid();
+                broadcastState({ type: 'vote_result', tally: null });
+
+                const rank = Object.entries(tally).filter(([id, count]) => count > 0 && state.players[Number(id)]?.alive)
+                    .sort((a, b) => b[1] - a[1]);
                 if (!rank.length || (rank[1] && rank[1][1] === rank[0][1])) return null;
                 return Number(rank[0][0]);
             }
@@ -1777,8 +2121,11 @@
 
                 bumpEpoch();
                 const epoch = gameEpoch;
+                storyEventManager.resetStory();
 
                 state.players = buildPlayers();
+                storyEventManager.setPlayerCount(state.players.length);
+                renderStoryPanel();
                 state.myId = 0;
                 state.day = 0;
                 state.witchPotions = { heal: true, poison: true };
@@ -1804,7 +2151,7 @@
                             isBot: sp.isBot,
                             role: sp.id === p.id ? sp.role : null
                         }));
-                        sendToPlayer(p, { type: 'game_start', myId: p.id, players: sanitized });
+                        sendToPlayer(p, { type: 'game_start', myId: p.id, players: sanitized, story: storyEventManager.snapshot() });
                     }
                 });
 
@@ -1835,7 +2182,8 @@
                     day: state.day,
                     title,
                     subtitle,
-                    players: publicPlayers
+                    players: publicPlayers,
+                    story: storyEventManager.snapshot()
                 });
             }
 
@@ -1860,7 +2208,7 @@
                     const mates = state.players.filter(p => p.role === 'werewolf' && p.id !== player.id && p.alive);
                     const mateText = mates.length > 0 ? `與同伴（${mates.map(m => `${m.number}號`).join('、')}）` : '獨自一人';
                     if (nd.wolfTarget === null || nd.wolfTarget === undefined) {
-                        return `第 ${d} 夜，我${mateText}潛伏在暗影中，最後決定按兵不動，靜靜觀察村莊的變化。`;
+                        return pickOne([`第 ${d} 夜，我${mateText}潛伏在暗影中，最後決定按兵不動，靜靜觀察村莊的變化。`, `第 ${d} 夜，我${mateText}為了宵夜吃什麼爭論太久，天就亮了。`]);
                     }
                     const target = state.players[nd.wolfTarget];
                     const died = deaths.some(x => x.id === nd.wolfTarget);
@@ -1876,7 +2224,7 @@
                         const extra = (savedByGuard || savedByWitch) ? ' 深夜門外曾傳來異響，所幸平安撐到天亮。' : '';
                         return `第 ${d} 夜，我在水晶球前凝視 <b>${target.number} 號 (${escapeHtml(target.name)})</b>，看見他周身${resText}。${extra}`;
                     }
-                    return `第 ${d} 夜，霧氣遮蔽了水晶球，我沒能獲得新的查驗線索。`;
+                    return pickOne([`第 ${d} 夜，霧氣遮蔽了水晶球，我沒能獲得新的查驗線索。`, `第 ${d} 夜，水晶球只映出我自己的黑眼圈。`, `第 ${d} 夜，貓趴在水晶球上睡著了，我不忍心叫醒牠。`]);
                 }
 
                 if (player.role === 'witch') {
@@ -1890,7 +2238,7 @@
                         parts.push(`我滴下毒藥，讓 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 在寂靜中倒下。`);
                     }
                     if (!nd.witchHealed && (nd.witchPoisonTarget === null || nd.witchPoisonTarget === undefined)) {
-                        parts.push('今晚藥水未動，我靜聽著窗外風聲。');
+                        parts.push(pickOne(['今晚藥水未動，我靜聽著窗外風聲。', '藥水一滴未用，倒是差點把它當成醬油。', '我替藥瓶重新貼好標籤，今晚誰也沒碰。']));
                     }
                     return parts.join('');
                 }
@@ -1903,7 +2251,7 @@
                             ? `第 ${d} 夜，我替 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 擋下了迎面而來的利爪！`
                             : `第 ${d} 夜，我守在 <b>${target.number} 號 (${escapeHtml(target.name)})</b> 門前，整夜平安無事。`;
                     }
-                    return `第 ${d} 夜，我選擇收起盾牌，在暗處休整。`;
+                    return pickOne([`第 ${d} 夜，我選擇收起盾牌，在暗處休整。`, `第 ${d} 夜，我把盾牌當枕頭，難得睡了一覺。`, `第 ${d} 夜，我忙著修補盾牌上的舊爪痕。`]);
                 }
 
                 if (player.role === 'hunter') {
@@ -1912,14 +2260,14 @@
                     if (wasAttacked && !died) {
                         return `第 ${d} 夜，槍口曾對準我的木門，但暗處的守護讓我安然迎來晨曦。`;
                     }
-                    return `第 ${d} 夜，我擦拭著獵槍並巡視四周，隨時準備在倒下前扣動扳機。`;
+                    return pickOne([`第 ${d} 夜，我擦拭著獵槍並巡視四周，隨時準備在倒下前扣動扳機。`, `第 ${d} 夜，我抱著獵槍打盹，被自己的呼嚕聲嚇醒。`, `第 ${d} 夜，我數了三遍子彈，窗外有東西也在數我的呼吸。`]);
                 }
 
                 // Villager
                 const story = (nd.villagerStories && nd.villagerStories[player.id]) || null;
                 const base = story && story.narrative
                     ? `第 ${d} 夜，${escapeHtml(story.narrative)}。`
-                    : `第 ${d} 夜，我在門窗之間來回確認，靜靜等待黎明到來。`;
+                    : `第 ${d} 夜，${pickOne(['我在門窗之間來回確認，靜靜等待黎明到來', '我抱著掃帚守在門後，結果站著睡著了', '我把椅子全堆到門口，早上花了好久才出得去'])}。`;
                 const wasAttacked = nd.wolfTarget === player.id;
                 const died = deaths.some(x => x.id === player.id);
                 if (wasAttacked && !died && story && story.completed) {
@@ -1974,13 +2322,15 @@
                     const aliveWolves = state.players.filter(p => p.alive && p.role === 'werewolf');
                     const wolfCandidates = state.players.filter(p => p.alive && p.role !== 'werewolf');
                     let wolfTarget = null;
+                    // 狼人視角：全部存活者只列一次，隊友與自己也可以選
+                    const wolfView = me => state.players.filter(p => p.alive).map(p => ({ ...p, mate: p.id !== me.id && p.role === 'werewolf' }));
                     const humanHostWolf = aliveWolves.find(w => w.isHost);
                     if (humanHostWolf) {
-                        wolfTarget = await promptTargetSelection('狼人襲擊', '選擇今晚要襲擊的目標', wolfCandidates, epoch, true);
+                        wolfTarget = await promptTargetSelection('狼人襲擊', '選擇今晚要襲擊的目標', wolfView(humanHostWolf), epoch, true);
                     } else {
                         const remoteWolf = aliveWolves.find(w => !w.isBot && w.peerId);
                         if (remoteWolf) {
-                            sendToPlayer(remoteWolf, { type: 'request_target', title: '狼人襲擊', hint: '選擇今晚要襲擊的目標', candidates: wolfCandidates });
+                            sendToPlayer(remoteWolf, { type: 'request_target', title: '狼人襲擊', hint: '選擇今晚要襲擊的目標', candidates: wolfView(remoteWolf) });
                             wolfTarget = await waitForRemoteAction(25000, null);
                         } else if (wolfCandidates.length > 0) {
                             wolfTarget = wolfCandidates[Math.floor(Math.random() * wolfCandidates.length)].id;
@@ -2104,6 +2454,11 @@
                     // Day transition & personalized night diaries
                     state.phase = 'day';
                     setTheme('day');
+                    // Public story rounds are generated once by the host and then broadcast to everyone.
+                    publishStoryRound(state.day);
+                    storyEventManager.recordNightOutcome(state.day, deaths);
+                    renderStoryPanel();
+                    broadcastState({ type: 'story_sync', story: storyEventManager.snapshot() });
                     const dayTitle = `第 ${state.day} 天 · 天亮了`;
                     const deathText = deaths.length === 0
                         ? '昨晚是平安夜，無人倒下。'
@@ -2116,8 +2471,9 @@
                     // Deliver unicast personal night diary strictly after night resolution
                     const othersRead = clientConns.filter(c => c.conn && c.conn.open)
                         .map(c => new Promise(res => diaryAcks.set(c.peerId, res)));
+                    buildClues(deaths);
                     state.players.forEach(p => {
-                        const diary = generatePersonalNightDiary(p, deaths, savedByGuard, savedByWitch);
+                        const diary = generatePersonalNightDiary(p, deaths, savedByGuard, savedByWitch) + (state.nightData.clues[p.id] || '');
                         if (p.isHost) {
                             state.myDiaryHistory.push(diary);
                             showNightDiaryCard(diary);
@@ -2198,7 +2554,9 @@
             }
 
             function finishGame(winner, reason) {
+                storyEventManager.generateFinalRecords();
                 state.phase = 'gameover';
+                renderStoryPanel();
                 setTheme('day');
                 renderGameOver(winner, reason, state.players);
                 broadcastState({
@@ -2207,7 +2565,8 @@
                     day: state.day,
                     title: '對局結束',
                     subtitle: reason,
-                    players: state.players
+                    players: state.players,
+                    story: storyEventManager.snapshot()
                 });
                 broadcastState({ type: 'gameover', winner, reason, players: state.players });
             }
